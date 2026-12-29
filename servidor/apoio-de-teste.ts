@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { io, type Socket } from "socket.io-client";
 import type { Acao, EstadoPublico, Participante, Resposta } from "../compartilhado/tipos";
 import { criarApp } from "./app";
+import type { Pergunta } from "./quiz/perguntas";
 import { ligarRede } from "./rede";
 
 /* Só para os testes: sobe um servidor de verdade numa porta livre e simula celulares. */
@@ -27,16 +28,28 @@ export interface Servidor {
 }
 
 export async function subir(
-  opcoes: { arquivo?: string; pastaFotos?: string; pastaWeb?: string | null } = {},
+  opcoes: {
+    arquivo?: string;
+    pastaFotos?: string;
+    pastaWeb?: string | null;
+    pastaImagensDoQuiz?: string;
+    perguntas?: () => Pergunta[];
+  } = {},
 ): Promise<Servidor> {
   const arquivo = opcoes.arquivo ?? join(pastaTemporaria(), "festa.json");
   const app = criarApp({
     chave: CHAVE,
     pastaFotos: opcoes.pastaFotos ?? pastaTemporaria(),
+    pastaImagensDoQuiz: opcoes.pastaImagensDoQuiz ?? pastaTemporaria(),
     pastaWeb: opcoes.pastaWeb ?? null,
   });
   const http = createServer(app);
-  const rede = ligarRede(http, { chave: CHAVE, participantes: PARTICIPANTES_DE_TESTE, arquivo });
+  const rede = ligarRede(http, {
+    chave: CHAVE,
+    participantes: PARTICIPANTES_DE_TESTE,
+    arquivo,
+    perguntas: opcoes.perguntas,
+  });
   await new Promise<void>((pronto) => http.listen(0, pronto));
   const { port } = http.address() as AddressInfo;
   return { url: `http://localhost:${port}`, arquivo, fechar: () => rede.fechar() };

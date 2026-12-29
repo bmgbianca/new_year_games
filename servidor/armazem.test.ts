@@ -13,6 +13,7 @@ const P: Participante[] = [
 ];
 
 const comHubAberto: EstadoFesta = {
+  quiz: null,
   fase: "hub",
   lugares: {
     ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true },
@@ -75,6 +76,7 @@ test("descarta o que não vale e mantém o resto", () => {
     }),
   );
   expect(carregar(arq, P)).toEqual({
+    quiz: null,
     fase: "sala",
     lugares: { ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true } },
   });
@@ -94,4 +96,26 @@ test("dois lugares gravados com o mesmo amuleto: só o primeiro fica com ele", (
   const e = carregar(arq, P);
   expect(e.lugares.ana.amuleto).toBe("roma");
   expect(e.lugares.beto).toBeUndefined();
+});
+
+test("a partida do quiz sobrevive a um reinício", () => {
+  const comQuiz: EstadoFesta = {
+    ...comHubAberto,
+    quiz: {
+      perguntas: [{ tipo: "mes", texto: "Quando?", imagem: null, opcoes: null, respostas: ["3"] }],
+      rodada: 0,
+      etapa: "pergunta",
+      respostas: [{ ana: "3" }],
+    },
+  };
+  salvar(arq, comQuiz);
+  expect(carregar(arq, P).quiz).toEqual(comQuiz.quiz);
+});
+
+test("partida gravada fora do formato, ou com a sala fechada, é descartada", () => {
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, quiz: { etapa: "pergunta" } }));
+  expect(carregar(arq, P).quiz).toBeNull();
+  const partida = { perguntas: [{ tipo: "mes", texto: "?", imagem: null, opcoes: null, respostas: ["3"] }], rodada: 0, etapa: "pergunta", respostas: [{}] };
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, fase: "sala", quiz: partida }));
+  expect(carregar(arq, P).quiz).toBeNull();
 });

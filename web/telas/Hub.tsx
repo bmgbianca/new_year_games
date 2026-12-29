@@ -18,7 +18,7 @@ export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { ao
   const [lendoRegras, setLendoRegras] = useState(false);
   const eu = euNaFesta(estado);
   if (eu === undefined) return null;
-  if (lendoRegras) return <QuizRegras aoVoltar={() => setLendoRegras(false)} />;
+  if (lendoRegras) return <QuizRegras estado={estado} agir={agir} aoVoltar={() => setLendoRegras(false)} />;
   const prontas = estado.pessoas.filter((p) => p.pronta);
 
   return (

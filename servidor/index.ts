@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { lerAmbiente, type Ambiente } from "./ambiente";
 import { criarApp } from "./app";
 import { conferirParticipantes, PARTICIPANTES } from "./participantes";
+import { carregarPerguntas } from "./quiz/perguntas";
 import { ligarRede } from "./rede";
 
 let ambiente: Ambiente;
@@ -22,6 +23,7 @@ if (problemas.length > 0) {
 const app = criarApp({
   chave: ambiente.chave,
   pastaFotos: "fotos",
+  pastaImagensDoQuiz: join("quiz", "imagens"),
   pastaWeb: "dist",
   producao: ambiente.producao,
 });
@@ -30,6 +32,11 @@ ligarRede(http, {
   chave: ambiente.chave,
   participantes: PARTICIPANTES,
   arquivo: join(ambiente.pastaDeDados, "festa.json"),
+  perguntas: () => {
+    const { perguntas, problemas } = carregarPerguntas(join("quiz", "quiz.json"));
+    for (const problema of problemas) console.warn(`quiz.json: ${problema}`);
+    return perguntas;
+  },
 });
 http.listen(ambiente.porta, "0.0.0.0", () => {
   console.log(`Virada 2027 no ar na porta ${ambiente.porta}`);

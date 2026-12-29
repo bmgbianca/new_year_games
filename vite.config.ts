@@ -12,6 +12,7 @@ export default defineConfig({
       "/socket.io": { target: servidor, ws: true },
       "/api": servidor,
       "/fotos": servidor,
+      "/quiz-imagens": servidor,
       "/saude": servidor,
     },
   },

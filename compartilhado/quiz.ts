@@ -8,3 +8,65 @@ export const LIMITE_COM_EMPATE = 15;
 
 /** Quantas opções aparecem nas perguntas de completar a frase. */
 export const OPCOES_POR_LACUNA = 3;
+
+/** Os três jeitos de responder: escolher o mês, digitar, ou escolher uma das opções. */
+export type TipoDePergunta = "mes" | "texto" | "opcoes";
+
+export const MESES = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+] as const;
+
+/** O tamanho máximo de uma resposta digitada. */
+export const TAMANHO_DA_RESPOSTA = 80;
+
+/** A pergunta como o celular a recebe: sem a resposta. */
+export interface PerguntaPublica {
+  tipo: TipoDePergunta;
+  texto: string;
+  /** Endereço da imagem (da pasta do projeto ou da internet), ou null. */
+  imagem: string | null;
+  opcoes: string[] | null;
+}
+
+export type EtapaDoQuiz = "pergunta" | "resposta" | "fim";
+
+export interface LinhaDoPlacar {
+  pessoa: string;
+  pontos: number;
+}
+
+/** A partida vista por um celular. A resposta certa só aparece depois de revelada. */
+export interface QuizPublico {
+  etapa: EtapaDoQuiz;
+  /** A rodada atual, a partir de 1. */
+  rodada: number;
+  /** Quantas perguntas a partida tem até aqui (10, ou a rodada atual no desempate). */
+  previstas: number;
+  desempate: boolean;
+  pergunta: PerguntaPublica;
+  /** Quem já respondeu esta rodada (ids). */
+  responderam: string[];
+  /** A resposta deste celular nesta rodada, como foi enviada (o mês vai como "1" a "12"). */
+  minhaResposta: string | null;
+  /** Só com a resposta revelada: a resposta certa, pronta para mostrar. */
+  gabarito: string | null;
+  /** Só com a resposta revelada: quem acertou esta rodada (ids). */
+  acertaram: string[] | null;
+  /** Pontos das rodadas já reveladas, do maior para o menor. */
+  placar: LinhaDoPlacar[];
+  /** Com a resposta revelada: esta foi a última pergunta. */
+  ultima: boolean;
+  /** No fim: quem ficou em primeiro lugar (mais de um = empate, dividem os pontos). */
+  vencedores: string[] | null;
+}

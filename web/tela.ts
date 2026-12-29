@@ -1,7 +1,7 @@
 import type { EstadoPublico } from "../compartilhado/tipos";
 import type { Situacao } from "./conexao";
 
-export type Tela = "sem-chave" | "carregando" | "quem" | "amuleto" | "cor" | "sala" | "hub";
+export type Tela = "sem-chave" | "carregando" | "quem" | "amuleto" | "cor" | "sala" | "hub" | "quiz";
 
 /** O pouco que só este celular sabe: em que passo da escolha está e se voltou para trocar o avatar. */
 export interface Local {
@@ -16,7 +16,7 @@ export function telaAtual(situacao: Situacao, estado: EstadoPublico | null, loca
   const eu = estado.pessoas.find((p) => p.id === estado.voce);
   if (eu === undefined) return "quem";
   if (!eu.pronta) return local.passo;
-  if (estado.fase === "hub") return "hub";
+  if (estado.fase === "hub") return estado.quiz === null ? "hub" : "quiz";
   return local.editando ? local.passo : "sala";
 }
 

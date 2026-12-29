@@ -1,4 +1,5 @@
 import { ehAmuleto, ehCor } from "../compartilhado/catalogo";
+import { TAMANHO_DA_RESPOSTA } from "../compartilhado/quiz";
 import type { Acao } from "../compartilhado/tipos";
 
 /** Confere dados vindos de um celular. Devolve uma Acao limpa, ou null para qualquer outra coisa. */
@@ -22,7 +23,17 @@ export function lerAcao(dados: unknown): Acao | null {
     case "abrirHub":
     case "fecharHub":
     case "recomecar":
+    case "quizComecar":
+    case "quizRevelar":
+    case "quizAvancar":
+    case "quizEncerrar":
       return { tipo: d.tipo };
+    case "quizResponder": {
+      if (typeof d.resposta !== "string") return null;
+      const resposta = d.resposta.trim();
+      if (resposta === "" || resposta.length > TAMANHO_DA_RESPOSTA) return null;
+      return { tipo: "quizResponder", resposta };
+    }
     default:
       return null;
   }

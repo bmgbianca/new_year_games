@@ -18,6 +18,8 @@ function cookie(cabecalho: string | undefined, nome: string): string | null {
 export function criarApp(o: {
   chave: string;
   pastaFotos: string;
+  /** As imagens das perguntas do quiz (quiz/imagens). */
+  pastaImagensDoQuiz: string;
   pastaWeb: string | null;
   producao?: boolean;
 }): express.Express {
@@ -58,28 +60,33 @@ export function criarApp(o: {
       .end();
   });
 
-  app.get("/fotos/:arquivo", (pedido, resposta) => {
-    // Um rosto nunca pode ficar guardado num cache do caminho e sair para quem não tem o cookie.
-    resposta.setHeader("Vary", "Cookie");
-    resposta.setHeader("Cache-Control", "no-store");
-    if (!iguais(cookie(pedido.headers.cookie, "festa"), passe)) {
-      resposta.status(401).end();
-      return;
-    }
-    const nome = pedido.params.arquivo;
-    if (!NOME_DE_FOTO.test(nome)) {
-      resposta.status(404).end();
-      return;
-    }
-    const envio = {
-      root: resolve(o.pastaFotos),
-      cacheControl: false,
-      headers: { "Cache-Control": "private, max-age=3600" },
-    };
-    resposta.sendFile(nome, envio, (erro) => {
-      if (erro && !resposta.headersSent) resposta.status(404).end();
+  /** Uma pasta de imagens que só abre para quem tem o cookie da festa. */
+  function pastaProtegida(rota: string, pasta: string): void {
+    app.get(`${rota}/:arquivo`, (pedido, resposta) => {
+      // Um rosto nunca pode ficar guardado num cache do caminho e sair para quem não tem o cookie.
+      resposta.setHeader("Vary", "Cookie");
+      resposta.setHeader("Cache-Control", "no-store");
+      if (!iguais(cookie(pedido.headers.cookie, "festa"), passe)) {
+        resposta.status(401).end();
+        return;
+      }
+      const nome = pedido.params.arquivo;
+      if (!NOME_DE_FOTO.test(nome)) {
+        resposta.status(404).end();
+        return;
+      }
+      const envio = {
+        root: resolve(pasta),
+        cacheControl: false,
+        headers: { "Cache-Control": "private, max-age=3600" },
+      };
+      resposta.sendFile(nome, envio, (erro) => {
+        if (erro && !resposta.headersSent) resposta.status(404).end();
+      });
     });
-  });
+  }
+  pastaProtegida("/fotos", o.pastaFotos);
+  pastaProtegida("/quiz-imagens", o.pastaImagensDoQuiz);
 
   const pastaWeb = o.pastaWeb === null ? null : resolve(o.pastaWeb);
   if (pastaWeb !== null && existsSync(join(pastaWeb, "index.html"))) {

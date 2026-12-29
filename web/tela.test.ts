@@ -18,7 +18,7 @@ function estado(fase: Fase, eu: Partial<PessoaPublica> | null): EstadoPublico {
     ausente: false,
     ...eu,
   };
-  return { fase, voce: eu === null ? null : "ana", pessoas: [ana] };
+  return { fase, voce: eu === null ? null : "ana", pessoas: [ana], quiz: null };
 }
 
 const pronta = { amuleto: "roma", cor: "rosa", pronta: true } as const;
@@ -52,3 +52,9 @@ test("ao abrir o app sem amuleto, sem lugar ou já pronta, o passo começa no am
     expect(localInicial(e)).toEqual({ passo: "amuleto", editando: false });
   }
 });
+
+const partida = { etapa: "pergunta" } as EstadoPublico["quiz"];
+test("com uma partida do quiz aberta, quem está pronta vai para o quiz", () =>
+  expect(telaAtual("ligada", { ...prontaNoHub, quiz: partida }, L)).toBe("quiz"));
+test("quem ainda escolhe o avatar termina a escolha antes de entrar no quiz", () =>
+  expect(telaAtual("ligada", { ...estado("hub", {}), quiz: partida }, L)).toBe("amuleto"));

@@ -1,4 +1,15 @@
 import type { Acao, AmuletoId, CorId, EstadoPublico, Fase, Motivo, Participante } from "../compartilhado/tipos";
+import {
+  avancar,
+  novaPartida,
+  responder,
+  respostaValida,
+  revelar,
+  todosResponderam,
+  visaoDoQuiz,
+  type EstadoQuiz,
+} from "./quiz/partida";
+import type { Pergunta } from "./quiz/perguntas";
 
 /* As regras da festa, sem rede e sem disco: entra um estado e uma ação, sai o novo estado. */
 
@@ -13,12 +24,14 @@ export interface EstadoFesta {
   fase: Fase;
   /** Chave: id da pessoa. Só quem já entrou tem lugar. */
   lugares: Record<string, Lugar>;
+  /** A partida do quiz em andamento (só com as brincadeiras abertas), ou null. */
+  quiz: EstadoQuiz | null;
 }
 
 export type Resultado = { ok: true; estado: EstadoFesta } | { ok: false; motivo: Motivo };
 
 export function estadoInicial(): EstadoFesta {
-  return { fase: "sala", lugares: {} };
+  return { fase: "sala", lugares: {}, quiz: null };
 }
 
 export function pessoaDaSessao(estado: EstadoFesta, sessao: string): string | null {
@@ -42,6 +55,8 @@ export function aplicar(
   sessao: string,
   acao: Acao,
   participantes: Participante[],
+  /** Só para "quizComecar": as perguntas do arquivo, já embaralhadas por quem chama. */
+  sorteadas: Pergunta[] = [],
 ): Resultado {
   const eu = pessoaDaSessao(estado, sessao);
   const meu = eu === null ? null : estado.lugares[eu];
@@ -97,7 +112,41 @@ export function aplicar(
       if (meu === null) return falha("sem-lugar");
       if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
       if (acao.tipo === "recomecar") return certo(estadoInicial());
-      return certo({ ...estado, fase: acao.tipo === "abrirHub" ? "hub" : "sala" });
+      // Voltar todos para a sala encerra a partida que estiver aberta.
+      if (acao.tipo === "fecharHub") return certo({ ...estado, fase: "sala", quiz: null });
+      return certo({ ...estado, fase: "hub" });
+    }
+
+    case "quizResponder": {
+      if (meu === null) return falha("sem-lugar");
+      if (!meu.pronta) return falha("avatar-incompleto");
+      if (estado.quiz === null || estado.quiz.etapa !== "pergunta") return falha("quiz-fechado");
+      const pergunta = estado.quiz.perguntas[estado.quiz.rodada];
+      if (pergunta === undefined || !respostaValida(pergunta, acao.resposta)) return falha("acao-invalida");
+      let quiz = responder(estado.quiz, eu as string, acao.resposta);
+      if (quiz === null) return falha("quiz-fechado");
+      // Quando todo mundo que está pronto já respondeu, a resposta certa aparece sozinha.
+      const jogando = Object.keys(estado.lugares).filter((p) => estado.lugares[p]?.pronta);
+      if (todosResponderam(quiz, jogando)) quiz = revelar(quiz) ?? quiz;
+      return certo({ ...estado, quiz });
+    }
+
+    case "quizComecar":
+    case "quizRevelar":
+    case "quizAvancar":
+    case "quizEncerrar": {
+      if (meu === null) return falha("sem-lugar");
+      if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
+      if (acao.tipo === "quizComecar") {
+        if (estado.fase !== "hub") return falha("quiz-fechado");
+        if (estado.quiz !== null && estado.quiz.etapa !== "fim") return falha("quiz-fechado");
+        const nova = novaPartida(sorteadas);
+        return nova === null ? falha("sem-perguntas") : certo({ ...estado, quiz: nova });
+      }
+      if (estado.quiz === null) return falha("quiz-fechado");
+      if (acao.tipo === "quizEncerrar") return certo({ ...estado, quiz: null });
+      const quiz = acao.tipo === "quizRevelar" ? revelar(estado.quiz) : avancar(estado.quiz);
+      return quiz === null ? falha("quiz-fechado") : certo({ ...estado, quiz });
     }
   }
 }
@@ -108,9 +157,11 @@ export function visaoPublica(
   conectadas: ReadonlySet<string>,
   participantes: Participante[],
 ): EstadoPublico {
+  const voce = pessoaDaSessao(estado, sessao);
   return {
     fase: estado.fase,
-    voce: pessoaDaSessao(estado, sessao),
+    voce,
+    quiz: estado.quiz === null ? null : visaoDoQuiz(estado.quiz, voce),
     pessoas: participantes.map((p) => {
       const lugar = estado.lugares[p.id];
       return {

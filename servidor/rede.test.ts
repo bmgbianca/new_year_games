@@ -156,3 +156,55 @@ test("recomeçar devolve todos à primeira tela", async () => {
     expect(e.pessoas.every((p) => !p.entrou)).toBe(true);
   }
 });
+
+test("quiz: quem conduz começa e todo celular recebe a pergunta, sem a resposta certa", async () => {
+  const comQuiz = await subir({
+    perguntas: () => [
+      { tipo: "texto", texto: "Qual é a senha?", imagem: null, opcoes: null, respostas: ["resposta-secreta"] },
+    ],
+  });
+  const ana = celular(comQuiz.url, "sessao-da-ana");
+  const beto = celular(comQuiz.url, "sessao-do-beto");
+  try {
+    for (const acao of [
+      { tipo: "entrar", pessoa: "ana" },
+      { tipo: "escolherAmuleto", amuleto: "roma" },
+      { tipo: "escolherCor", cor: "rosa" },
+      { tipo: "confirmar" },
+      { tipo: "abrirHub" },
+      { tipo: "quizComecar" },
+    ] as const) {
+      expect(await ana.agir(acao)).toEqual({ ok: true });
+    }
+    const visto = await beto.estado((e) => e.quiz !== null);
+    expect(visto.quiz?.pergunta.texto).toBe("Qual é a senha?");
+    expect(JSON.stringify(visto)).not.toContain("resposta-secreta");
+
+    expect(await ana.agir({ tipo: "quizResponder", resposta: "Resposta secreta" })).toEqual({ ok: true });
+    const revelado = await beto.estado((e) => e.quiz?.etapa === "resposta");
+    expect(revelado.quiz).toMatchObject({ gabarito: "resposta-secreta", acertaram: ["ana"] });
+  } finally {
+    ana.fechar();
+    beto.fechar();
+    await comQuiz.fechar();
+  }
+});
+
+test("quiz sem arquivo de perguntas: começar devolve sem-perguntas", async () => {
+  const s = await novoServidor();
+  const a = celular(s.url, "sessao-da-ana");
+  try {
+    for (const acao of [
+      { tipo: "entrar", pessoa: "ana" },
+      { tipo: "escolherAmuleto", amuleto: "roma" },
+      { tipo: "escolherCor", cor: "rosa" },
+      { tipo: "confirmar" },
+      { tipo: "abrirHub" },
+    ] as const) {
+      await a.agir(acao);
+    }
+    expect(await a.agir({ tipo: "quizComecar" })).toEqual({ ok: false, motivo: "sem-perguntas" });
+  } finally {
+    a.fechar();
+  }
+});

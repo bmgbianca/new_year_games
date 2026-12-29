@@ -1,4 +1,5 @@
 import type { AmuletoId, CorId } from "./catalogo";
+import type { QuizPublico } from "./quiz";
 
 export type { AmuletoId, CorId };
 
@@ -24,7 +25,13 @@ export type Acao =
   | { tipo: "desfazer" }
   | { tipo: "abrirHub" }
   | { tipo: "fecharHub" }
-  | { tipo: "recomecar" };
+  | { tipo: "recomecar" }
+  /** O quiz (Retrospectiva 2026). Começar, mostrar a resposta, avançar e encerrar são de quem conduz. */
+  | { tipo: "quizComecar" }
+  | { tipo: "quizResponder"; resposta: string }
+  | { tipo: "quizRevelar" }
+  | { tipo: "quizAvancar" }
+  | { tipo: "quizEncerrar" };
 
 export type Motivo =
   | "acao-invalida"
@@ -35,6 +42,10 @@ export type Motivo =
   | "avatar-incompleto"
   | "hub-aberto"
   | "so-quem-conduz"
+  /** O arquivo de perguntas está vazio, ausente ou sem nenhuma pergunta válida. */
+  | "sem-perguntas"
+  /** Não há partida, ou ela não está na etapa que a ação pede. */
+  | "quiz-fechado"
   /** Só o celular produz este: a ação nem chegou ao servidor. */
   | "sem-conexao";
 
@@ -58,4 +69,6 @@ export interface EstadoPublico {
   fase: Fase;
   pessoas: PessoaPublica[];
   voce: string | null;
+  /** A partida do quiz em andamento, ou null. */
+  quiz: QuizPublico | null;
 }

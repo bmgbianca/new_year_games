@@ -9,6 +9,7 @@ import { Cor } from "./telas/Cor";
 import { Hub } from "./telas/Hub";
 import { MenuConduzir } from "./telas/MenuConduzir";
 import { Quem } from "./telas/Quem";
+import { Quiz } from "./telas/Quiz";
 import { Sala } from "./telas/Sala";
 import { Carregando, SemChave } from "./telas/SemChave";
 import { euNaFesta, type PropsDeTela } from "./telas/tipos";
@@ -27,7 +28,7 @@ export function App() {
   const localAtual = local ?? NO_COMECO;
   const tela = telaAtual(situacao, estado, localAtual);
   // Com as brincadeiras abertas ninguém edita o avatar; ao voltar para a sala, a edição não ressurge.
-  if (tela === "hub" && localAtual.editando) setLocal({ ...localAtual, editando: false });
+  if ((tela === "hub" || tela === "quiz") && localAtual.editando) setLocal({ ...localAtual, editando: false });
 
   const eu = estado === null ? undefined : euNaFesta(estado);
   const minhaCor = CORES.find((c) => c.id === eu?.cor);
@@ -57,6 +58,7 @@ export function App() {
     if (resposta.ok && acao.tipo === "confirmar") confete.current?.festejar();
     if (!resposta.ok && resposta.motivo === "sem-conexao") setAviso("Sem conexão. Tente de novo.");
     if (!resposta.ok && resposta.motivo === "ocupado") setAviso("Esse lugar acabou de ser ocupado.");
+    if (!resposta.ok && resposta.motivo === "sem-perguntas") setAviso("O quiz ainda não tem perguntas.");
     return resposta;
   }
 
@@ -72,6 +74,7 @@ export function App() {
     if (tela === "quem") return <Quem {...props} />;
     if (tela === "amuleto") return <Amuleto {...props} />;
     if (tela === "cor") return <Cor {...props} />;
+    if (tela === "quiz") return <Quiz {...props} />;
     if (tela === "sala") return <Sala {...props} aoConduzir={() => setConduzindo(true)} />;
     return <Hub {...props} aoConduzir={() => setConduzindo(true)} />;
   }

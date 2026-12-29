@@ -4,6 +4,8 @@ import type { Participante, Resposta } from "../compartilhado/tipos";
 import { carregar, salvar } from "./armazem";
 import { aplicar, visaoPublica } from "./festa";
 import { lerAcao } from "./ler-acao";
+import { sortear } from "./quiz/partida";
+import type { Pergunta } from "./quiz/perguntas";
 import { iguais } from "./segredo";
 
 /**
@@ -12,7 +14,13 @@ import { iguais } from "./segredo";
  */
 export function ligarRede(
   http: ServidorHttp,
-  o: { chave: string; participantes: Participante[]; arquivo: string },
+  o: {
+    chave: string;
+    participantes: Participante[];
+    arquivo: string;
+    /** Lê as perguntas do quiz na hora de começar uma partida (o arquivo pode ter mudado). */
+    perguntas?: () => Pergunta[];
+  },
 ): { fechar(): Promise<void> } {
   const io = new Server(http, { maxHttpBufferSize: 10_000 });
   let estado = carregar(o.arquivo, o.participantes);
@@ -52,7 +60,12 @@ export function ligarRede(
       };
       const acao = lerAcao(dados);
       if (acao === null) return devolver({ ok: false, motivo: "acao-invalida" });
-      const resultado = aplicar(estado, sessao, acao, o.participantes);
+      // O sorteio é feito aqui, fora das regras: embaralha as perguntas e também as opções de cada uma.
+      const sorteadas =
+        acao.tipo === "quizComecar"
+          ? sortear(o.perguntas?.() ?? []).map((p) => (p.opcoes === null ? p : { ...p, opcoes: sortear(p.opcoes) }))
+          : [];
+      const resultado = aplicar(estado, sessao, acao, o.participantes, sorteadas);
       if (!resultado.ok) return devolver({ ok: false, motivo: resultado.motivo });
       if (resultado.estado !== estado) {
         estado = resultado.estado;

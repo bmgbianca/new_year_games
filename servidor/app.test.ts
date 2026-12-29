@@ -6,6 +6,7 @@ import { CHAVE, pastaTemporaria, subir, type Servidor } from "./apoio-de-teste";
 let s: Servidor;
 let pastaFotos: string;
 let pastaWeb: string;
+let pastaQuiz: string;
 
 beforeEach(async () => {
   const raiz = pastaTemporaria();
@@ -16,7 +17,10 @@ beforeEach(async () => {
   writeFileSync(join(pastaFotos, "ana.jpg"), "foto-da-ana");
   writeFileSync(join(raiz, "segredo.txt"), "fora da pasta de fotos");
   writeFileSync(join(pastaWeb, "index.html"), "<title>Virada</title>");
-  s = await subir({ pastaFotos, pastaWeb });
+  pastaQuiz = join(raiz, "quiz-imagens");
+  mkdirSync(pastaQuiz);
+  writeFileSync(join(pastaQuiz, "oscar.jpg"), "imagem-do-oscar");
+  s = await subir({ pastaFotos, pastaWeb, pastaImagensDoQuiz: pastaQuiz });
 });
 afterEach(() => s.fechar());
 
@@ -115,4 +119,17 @@ test("a foto sai marcada como privada, para nenhum cache no caminho guardar um r
   expect(foto.headers.get("cache-control")).not.toMatch(/public/);
   expect(foto.headers.get("vary")).toMatch(/cookie/i);
   expect((await pegar("/fotos/ana.jpg")).headers.get("cache-control")).toBe("no-store");
+});
+
+test("imagem do quiz: só com o cookie da festa, e só arquivo da pasta", async () => {
+  expect((await pegar("/quiz-imagens/oscar.jpg")).status).toBe(401);
+  const { cookie } = await cookieDaFesta(CHAVE);
+  const imagem = await pegar("/quiz-imagens/oscar.jpg", cookie!);
+  expect(imagem.status).toBe(200);
+  expect(await imagem.text()).toBe("imagem-do-oscar");
+  expect(imagem.headers.get("cache-control")).toMatch(/private/);
+  expect((await pegar("/quiz-imagens/nao-existe.jpg", cookie!)).status).toBe(404);
+  expect((await pegar("/quiz-imagens/..%2Fsegredo.txt", cookie!)).status).toBe(404);
+  // uma foto de rosto não sai pela porta das imagens do quiz
+  expect((await pegar("/quiz-imagens/ana.jpg", cookie!)).status).toBe(404);
 });
