@@ -6,16 +6,20 @@ import { Confete, type ConfeteRef } from "./pecas/Confete";
 import { localInicial, telaAtual, type Local } from "./tela";
 import { Amuleto } from "./telas/Amuleto";
 import { Cor } from "./telas/Cor";
+import { Hub } from "./telas/Hub";
+import { MenuConduzir } from "./telas/MenuConduzir";
 import { Quem } from "./telas/Quem";
+import { Sala } from "./telas/Sala";
 import { Carregando, SemChave } from "./telas/SemChave";
 import { euNaFesta, type PropsDeTela } from "./telas/tipos";
 
 const NO_COMECO: Local = { passo: "amuleto", editando: false };
 
 export function App() {
-  const { situacao, estado, agir } = useFesta();
+  const { situacao, estado, chave, agir } = useFesta();
   const [local, setLocal] = useState<Local | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [conduzindo, setConduzindo] = useState(false);
   const confete = useRef<ConfeteRef>(null);
 
   // Na primeira notícia do servidor, retoma o passo em que a pessoa estava (recarregou a página).
@@ -68,11 +72,8 @@ export function App() {
     if (tela === "quem") return <Quem {...props} />;
     if (tela === "amuleto") return <Amuleto {...props} />;
     if (tela === "cor") return <Cor {...props} />;
-    return (
-      <main className="tela meio">
-        <p className="texto">{tela}</p>
-      </main>
-    );
+    if (tela === "sala") return <Sala {...props} aoConduzir={() => setConduzindo(true)} />;
+    return <Hub {...props} aoConduzir={() => setConduzindo(true)} />;
   }
 
   const faixa = aviso ?? (situacao === "reconectando" ? "Reconectando…" : null);
@@ -85,6 +86,15 @@ export function App() {
         </div>
       )}
       {conteudo()}
+      {estado !== null && eu?.conduz === true && eu.pronta && (
+        <MenuConduzir
+          aberto={conduzindo}
+          aoFechar={() => setConduzindo(false)}
+          fase={estado.fase}
+          chave={chave}
+          agir={agirDaqui}
+        />
+      )}
     </>
   );
 }
