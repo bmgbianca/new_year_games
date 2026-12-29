@@ -1,0 +1,97 @@
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import express from "express";
+import { iguais, passeDaFesta } from "./segredo";
+
+const SETE_DIAS = 7 * 24 * 60 * 60 * 1000;
+const NOME_DE_FOTO = /^[a-z0-9][a-z0-9-]*\.(jpg|jpeg|png|webp)$/;
+
+function cookie(cabecalho: string | undefined, nome: string): string | null {
+  for (const parte of (cabecalho ?? "").split(";")) {
+    const [chave, ...valor] = parte.trim().split("=");
+    if (chave === nome) return valor.join("=");
+  }
+  return null;
+}
+
+/** A parte HTTP: saúde, troca da chave por cookie, fotos protegidas e as telas. Nada é indexável. */
+export function criarApp(o: {
+  chave: string;
+  pastaFotos: string;
+  pastaWeb: string | null;
+  producao?: boolean;
+}): express.Express {
+  const app = express();
+  app.disable("x-powered-by");
+  if (o.producao) app.set("trust proxy", 1);
+  const passe = passeDaFesta(o.chave);
+
+  app.use((_pedido, resposta, seguir) => {
+    resposta.setHeader("X-Robots-Tag", "noindex");
+    seguir();
+  });
+
+  app.get("/saude", (_pedido, resposta) => {
+    resposta.type("text/plain").send("ok");
+  });
+
+  app.get("/robots.txt", (_pedido, resposta) => {
+    resposta.type("text/plain").send("User-agent: *\nDisallow: /\n");
+  });
+
+  app.post("/api/chave", express.json({ limit: "1kb" }), (pedido, resposta) => {
+    const corpo: unknown = pedido.body;
+    const chave = typeof corpo === "object" && corpo !== null ? (corpo as Record<string, unknown>).chave : undefined;
+    if (!iguais(chave, o.chave)) {
+      resposta.status(401).end();
+      return;
+    }
+    resposta
+      .cookie("festa", passe, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: o.producao === true,
+        maxAge: SETE_DIAS,
+        path: "/",
+      })
+      .status(204)
+      .end();
+  });
+
+  app.get("/fotos/:arquivo", (pedido, resposta) => {
+    if (!iguais(cookie(pedido.headers.cookie, "festa"), passe)) {
+      resposta.status(401).end();
+      return;
+    }
+    const nome = pedido.params.arquivo;
+    if (!NOME_DE_FOTO.test(nome)) {
+      resposta.status(404).end();
+      return;
+    }
+    resposta.sendFile(nome, { root: resolve(o.pastaFotos), maxAge: "1h" }, (erro) => {
+      if (erro && !resposta.headersSent) resposta.status(404).end();
+    });
+  });
+
+  const pastaWeb = o.pastaWeb === null ? null : resolve(o.pastaWeb);
+  if (pastaWeb !== null && existsSync(join(pastaWeb, "index.html"))) {
+    app.use(express.static(pastaWeb, { index: false, maxAge: "1h" }));
+    app.use((pedido, resposta, seguir) => {
+      if (pedido.method !== "GET") return seguir();
+      resposta.setHeader("Cache-Control", "no-cache");
+      resposta.sendFile("index.html", { root: pastaWeb });
+    });
+  }
+
+  app.use((_pedido, resposta) => {
+    resposta.status(404).end();
+  });
+
+  // Corpo ilegível, por exemplo: responde sem derrubar nada nem despejar detalhes.
+  app.use((erro: unknown, _pedido: express.Request, resposta: express.Response, _seguir: express.NextFunction) => {
+    const status = (erro as { status?: number } | null)?.status;
+    resposta.status(typeof status === "number" && status >= 400 && status < 500 ? status : 500).end();
+  });
+
+  return app;
+}
