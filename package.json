@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "concurrently -k -n servidor,web \"tsx watch servidor/index.ts\" \"vite\"",
+    "dev": "concurrently -k -n servidor,web \"PORT=3000 tsx watch servidor/index.ts\" \"vite --port 5173 --strictPort\"",
     "build": "vite build",
     "start": "tsx servidor/index.ts",
     "test": "vitest run",

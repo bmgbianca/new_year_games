@@ -30,7 +30,9 @@ export type Motivo =
   | "amuleto-ocupado"
   | "avatar-incompleto"
   | "hub-aberto"
-  | "so-quem-conduz";
+  | "so-quem-conduz"
+  /** Só o celular produz este: a ação nem chegou ao servidor. */
+  | "sem-conexao";
 
 export type Resposta = { ok: true } | { ok: false; motivo: Motivo };
 
