@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { EstadoPublico, Fase, PessoaPublica } from "../compartilhado/tipos";
-import { telaAtual, type Local } from "./tela";
+import { localInicial, telaAtual, type Local } from "./tela";
 
 const L: Local = { passo: "amuleto", editando: false };
 
@@ -43,3 +43,11 @@ test("pronta com hub aberto vai para o hub mesmo se estava editando", () =>
   expect(telaAtual("ligada", prontaNoHub, { passo: "cor", editando: true })).toBe("hub"));
 test("reconectando mantém a tela em que estava", () =>
   expect(telaAtual("reconectando", prontaNaSala, L)).toBe("sala"));
+
+test("ao abrir o app, quem já tinha amuleto e não confirmou volta direto para a cor", () =>
+  expect(localInicial(estado("sala", { amuleto: "uva" }))).toEqual({ passo: "cor", editando: false }));
+test("ao abrir o app sem amuleto, sem lugar ou já pronta, o passo começa no amuleto", () => {
+  for (const e of [estado("sala", {}), estado("sala", null), prontaNaSala, prontaNoHub]) {
+    expect(localInicial(e)).toEqual({ passo: "amuleto", editando: false });
+  }
+});

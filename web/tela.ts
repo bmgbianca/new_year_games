@@ -19,3 +19,10 @@ export function telaAtual(situacao: Situacao, estado: EstadoPublico | null, loca
   if (estado.fase === "hub") return "hub";
   return local.editando ? local.passo : "sala";
 }
+
+/** Ao abrir (ou recarregar) o app: quem já tinha amuleto e ainda não confirmou volta direto para a cor. */
+export function localInicial(estado: EstadoPublico): Local {
+  const eu = estado.pessoas.find((p) => p.id === estado.voce);
+  const naCor = eu !== undefined && !eu.pronta && eu.amuleto !== null;
+  return { passo: naCor ? "cor" : "amuleto", editando: false };
+}
