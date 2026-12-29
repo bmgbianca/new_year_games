@@ -208,3 +208,31 @@ test("quiz sem arquivo de perguntas: começar devolve sem-perguntas", async () =
     a.fechar();
   }
 });
+
+test("quiz: esgotado o tempo, a resposta aparece sozinha para todos, mesmo sem ninguém responder", async () => {
+  const rapido = await subir({
+    perguntas: () => [{ tipo: "texto", texto: "Rápido!", imagem: null, opcoes: null, respostas: ["sim"] }],
+    tempoDoQuizMs: 150,
+  });
+  const ana = celular(rapido.url, "sessao-da-ana");
+  try {
+    for (const acao of [
+      { tipo: "entrar", pessoa: "ana" },
+      { tipo: "escolherAmuleto", amuleto: "roma" },
+      { tipo: "escolherCor", cor: "rosa" },
+      { tipo: "confirmar" },
+      { tipo: "abrirHub" },
+      { tipo: "quizComecar" },
+    ] as const) {
+      expect(await ana.agir(acao)).toEqual({ ok: true });
+    }
+    const aberta = await ana.estado((e) => e.quiz?.etapa === "pergunta");
+    expect(aberta.quiz?.restaMs).toBeGreaterThan(0);
+    expect(aberta.quiz?.restaMs).toBeLessThanOrEqual(150);
+    const fechada = await ana.estado((e) => e.quiz?.etapa === "resposta");
+    expect(fechada.quiz).toMatchObject({ gabarito: "sim", acertaram: [], minhaResposta: null });
+  } finally {
+    ana.fechar();
+    await rapido.fechar();
+  }
+});

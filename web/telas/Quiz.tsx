@@ -1,5 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { MESES, TAMANHO_DA_RESPOSTA, type PerguntaPublica, type QuizPublico } from "../../compartilhado/quiz";
+import {
+  MESES,
+  TAMANHO_DA_RESPOSTA,
+  TEMPO_POR_PERGUNTA_MS,
+  type PerguntaPublica,
+  type QuizPublico,
+} from "../../compartilhado/quiz";
 import type { EstadoPublico, PessoaPublica } from "../../compartilhado/tipos";
 import { Avatar } from "../pecas/Avatar";
 import { Folha } from "../pecas/Folha";
@@ -32,20 +38,23 @@ function Imagem({ endereco }: { endereco: string | null }) {
 function Entrada(props: { pergunta: PerguntaPublica; valor: string; mudar(valor: string): void }) {
   const { pergunta, valor, mudar } = props;
   if (pergunta.tipo === "mes") {
+    // Um seletor só: no celular abre a lista de meses do próprio aparelho.
     return (
-      <div className="meses" role="group" aria-label="Escolha o mês">
+      <select
+        className={valor === "" ? "campo seletor vazio" : "campo seletor"}
+        value={valor}
+        onChange={(e) => mudar(e.target.value)}
+        aria-label="Escolha o mês"
+      >
+        <option value="" disabled>
+          Escolha o mês
+        </option>
         {MESES.map((mes, i) => (
-          <button
-            key={mes}
-            type="button"
-            className="mes"
-            aria-pressed={valor === String(i + 1)}
-            onClick={() => mudar(String(i + 1))}
-          >
+          <option key={mes} value={String(i + 1)}>
             {mes}
-          </button>
+          </option>
         ))}
-      </div>
+      </select>
     );
   }
   if (pergunta.tipo === "opcoes") {
@@ -106,8 +115,40 @@ function Placar({ estado, quiz }: { estado: EstadoPublico; quiz: QuizPublico }) 
   );
 }
 
+/**
+ * Quantos milissegundos faltam para a pergunta fechar. O servidor diz quanto falta na hora em que
+ * manda a notícia, e a contagem segue daqui, sem depender da hora certa no relógio do celular.
+ */
+function useResta(restaMs: number | null): number | null {
+  const [fim, setFim] = useState<number | null>(null);
+  const [agora, setAgora] = useState(() => performance.now());
+  useEffect(() => {
+    setFim(restaMs === null ? null : performance.now() + restaMs);
+    setAgora(performance.now());
+    if (restaMs === null) return;
+    const relogio = window.setInterval(() => setAgora(performance.now()), 200);
+    return () => window.clearInterval(relogio);
+  }, [restaMs]);
+  return fim === null ? restaMs : Math.max(0, fim - agora);
+}
+
+/** O cronômetro da pergunta: os segundos que faltam e uma barra que esvazia. */
+function Cronometro({ resta }: { resta: number }) {
+  const segundos = Math.ceil(resta / 1000);
+  const acabando = segundos <= 10;
+  return (
+    <div className={acabando ? "cronometro acabando" : "cronometro"} role="timer" aria-label={`Faltam ${segundos} segundos`}>
+      <span className="trilho">
+        <span className="barra" style={{ width: `${Math.min(100, (resta / TEMPO_POR_PERGUNTA_MS) * 100)}%` }} />
+      </span>
+      <b>{segundos}s</b>
+    </div>
+  );
+}
+
 /** A pergunta aberta: foto, pergunta e o jeito de responder. */
 function Pergunta({ estado, quiz, eu, agir }: Pedaco) {
+  const resta = useResta(quiz.restaMs);
   const [rascunho, setRascunho] = useState("");
   const [trocando, setTrocando] = useState(false);
   const jogando = estado.pessoas.filter((p) => p.pronta).length;
@@ -122,6 +163,7 @@ function Pergunta({ estado, quiz, eu, agir }: Pedaco) {
 
   return (
     <form className="miolo" onSubmit={(e) => void enviar(e)}>
+      {resta !== null && <Cronometro resta={resta} />}
       <Imagem endereco={quiz.pergunta.imagem} />
       <h2 className="enunciado">{quiz.pergunta.texto}</h2>
 
@@ -189,7 +231,7 @@ function Revelada({ estado, quiz, eu, agir }: Pedaco) {
         {acertei
           ? "Você acertou!"
           : quiz.minhaResposta === null
-            ? "Você não respondeu esta."
+            ? "Você não respondeu a tempo: ficou em branco."
             : `Você respondeu: ${legivel(quiz.pergunta, quiz.minhaResposta)}`}
       </p>
 

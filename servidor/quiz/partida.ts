@@ -20,6 +20,8 @@ export interface EstadoQuiz {
   etapa: EtapaDoQuiz;
   /** Uma entrada por rodada já aberta: o que cada pessoa (id) respondeu. */
   respostas: Record<string, string>[];
+  /** O instante (relógio do servidor, em ms) em que a pergunta aberta fecha sozinha; null = sem tempo. */
+  prazo: number | null;
 }
 
 /** Embaralha uma cópia da lista. */
@@ -35,7 +37,17 @@ export function sortear<T>(lista: readonly T[], aleatorio: () => number = Math.r
 /** Começa uma partida com as perguntas já sorteadas. Sem perguntas, não há partida. */
 export function novaPartida(sorteadas: Pergunta[]): EstadoQuiz | null {
   if (sorteadas.length === 0) return null;
-  return { perguntas: sorteadas.slice(0, LIMITE_COM_EMPATE), rodada: 0, etapa: "pergunta", respostas: [{}] };
+  return { perguntas: sorteadas.slice(0, LIMITE_COM_EMPATE), rodada: 0, etapa: "pergunta", respostas: [{}], prazo: null };
+}
+
+/** Dá à pergunta aberta o tempo para responder, contado a partir de agora. */
+export function comPrazo(q: EstadoQuiz, agora: number, tempoMs: number): EstadoQuiz {
+  return q.etapa === "pergunta" ? { ...q, prazo: agora + tempoMs } : q;
+}
+
+/** O tempo da pergunta aberta acabou? */
+export function tempoEsgotado(q: EstadoQuiz, agora: number): boolean {
+  return q.etapa === "pergunta" && q.prazo !== null && agora >= q.prazo;
 }
 
 const atual = (q: EstadoQuiz): Pergunta => q.perguntas[q.rodada] as Pergunta;
@@ -62,7 +74,7 @@ export function todosResponderam(q: EstadoQuiz, jogando: string[]): boolean {
 }
 
 export function revelar(q: EstadoQuiz): EstadoQuiz | null {
-  return q.etapa === "pergunta" ? { ...q, etapa: "resposta" } : null;
+  return q.etapa === "pergunta" ? { ...q, etapa: "resposta", prazo: null } : null;
 }
 
 /** Pontos das rodadas já reveladas, do maior para o menor (empate: quem respondeu primeiro na partida). */
@@ -95,11 +107,11 @@ function acabaAqui(q: EstadoQuiz): boolean {
 export function avancar(q: EstadoQuiz): EstadoQuiz | null {
   if (q.etapa !== "resposta") return null;
   if (acabaAqui(q)) return { ...q, etapa: "fim" };
-  return { ...q, rodada: q.rodada + 1, etapa: "pergunta", respostas: [...q.respostas, {}] };
+  return { ...q, rodada: q.rodada + 1, etapa: "pergunta", respostas: [...q.respostas, {}], prazo: null };
 }
 
 /** A partida vista por uma pessoa. A resposta certa só sai depois de revelada. */
-export function visaoDoQuiz(q: EstadoQuiz, pessoa: string | null): QuizPublico {
+export function visaoDoQuiz(q: EstadoQuiz, pessoa: string | null, agora: number = Date.now()): QuizPublico {
   const pergunta = atual(q);
   const revelada = q.etapa !== "pergunta";
   const desempate = q.rodada >= PERGUNTAS_DO_QUIZ;
@@ -109,6 +121,7 @@ export function visaoDoQuiz(q: EstadoQuiz, pessoa: string | null): QuizPublico {
     previstas: desempate ? q.rodada + 1 : Math.min(PERGUNTAS_DO_QUIZ, q.perguntas.length),
     desempate,
     pergunta: { tipo: pergunta.tipo, texto: pergunta.texto, imagem: pergunta.imagem, opcoes: pergunta.opcoes },
+    restaMs: revelada || q.prazo === null ? null : Math.max(0, q.prazo - agora),
     responderam: Object.keys(dadas(q)),
     minhaResposta: pessoa === null ? null : (dadas(q)[pessoa] ?? null),
     gabarito: !revelada
@@ -143,7 +156,8 @@ function lerPergunta(bruto: unknown): Pergunta | null {
 /** Confere uma partida lida do disco. Qualquer coisa fora do formato vira "nenhuma partida". */
 export function lerPartida(bruto: unknown): EstadoQuiz | null {
   if (typeof bruto !== "object" || bruto === null) return null;
-  const { perguntas, rodada, etapa, respostas } = bruto as Record<string, unknown>;
+  const { perguntas, rodada, etapa, respostas, prazo } = bruto as Record<string, unknown>;
+  if (prazo !== null && !(typeof prazo === "number" && Number.isFinite(prazo))) return null;
   if (etapa !== "pergunta" && etapa !== "resposta" && etapa !== "fim") return null;
   if (!Array.isArray(perguntas) || perguntas.length === 0 || perguntas.length > LIMITE_COM_EMPATE) return null;
   const lidas = perguntas.map(lerPergunta);
@@ -153,5 +167,5 @@ export function lerPartida(bruto: unknown): EstadoQuiz | null {
   for (const r of respostas as unknown[]) {
     if (typeof r !== "object" || r === null || !Object.values(r).every(ehTexto)) return null;
   }
-  return { perguntas: lidas as Pergunta[], rodada, etapa, respostas: respostas as Record<string, string>[] };
+  return { perguntas: lidas as Pergunta[], rodada, etapa, respostas: respostas as Record<string, string>[], prazo };
 }

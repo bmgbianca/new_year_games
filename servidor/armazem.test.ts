@@ -106,6 +106,7 @@ test("a partida do quiz sobrevive a um reinício", () => {
       rodada: 0,
       etapa: "pergunta",
       respostas: [{ ana: "3" }],
+      prazo: 31_000,
     },
   };
   salvar(arq, comQuiz);

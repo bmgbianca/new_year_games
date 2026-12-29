@@ -2,7 +2,7 @@ import type { Server as ServidorHttp } from "node:http";
 import { Server } from "socket.io";
 import type { Participante, Resposta } from "../compartilhado/tipos";
 import { carregar, salvar } from "./armazem";
-import { aplicar, visaoPublica } from "./festa";
+import { aplicar, esgotarTempo, visaoPublica, type EstadoFesta } from "./festa";
 import { lerAcao } from "./ler-acao";
 import { sortear } from "./quiz/partida";
 import type { Pergunta } from "./quiz/perguntas";
@@ -20,6 +20,8 @@ export function ligarRede(
     arquivo: string;
     /** Lê as perguntas do quiz na hora de começar uma partida (o arquivo pode ter mudado). */
     perguntas?: () => Pergunta[];
+    /** Quanto tempo cada pergunta do quiz fica aberta (o padrão são 30 segundos). */
+    tempoDoQuizMs?: number;
   },
 ): { fechar(): Promise<void> } {
   const io = new Server(http, { maxHttpBufferSize: 10_000 });
@@ -37,10 +39,38 @@ export function ligarRede(
 
   function difundir(): void {
     const conectadas = new Set(conexoes.keys());
+    const agora = Date.now();
     for (const socket of io.of("/").sockets.values()) {
-      socket.emit("estado", visaoPublica(estado, socket.data.sessao as string, conectadas, o.participantes));
+      socket.emit("estado", visaoPublica(estado, socket.data.sessao as string, conectadas, o.participantes, agora));
     }
   }
+
+  /** O despertador da pergunta aberta: toca quando o tempo dela acaba. */
+  let despertador: ReturnType<typeof setTimeout> | undefined;
+  function agendar(): void {
+    clearTimeout(despertador);
+    despertador = undefined;
+    const prazo = estado.quiz?.etapa === "pergunta" ? estado.quiz.prazo : null;
+    if (prazo === null || prazo === undefined) return;
+    despertador = setTimeout(() => trocar(esgotarTempo(estado, Date.now())), Math.max(0, prazo - Date.now()));
+  }
+
+  /** Passa a valer um novo estado: grava, acerta o despertador e avisa todos os celulares. */
+  function trocar(novo: EstadoFesta): void {
+    if (novo !== estado) {
+      estado = novo;
+      try {
+        salvar(o.arquivo, estado);
+      } catch (erro) {
+        // A festa segue pela memória; só se perde a retomada depois de um reinício.
+        console.error("Não consegui gravar o estado da festa:", erro);
+      }
+      difundir();
+    }
+    agendar();
+  }
+  // Uma partida retomada do disco pode ter uma pergunta aberta, até com o tempo já vencido.
+  agendar();
 
   io.on("connection", (socket) => {
     const sessao = socket.data.sessao as string;
@@ -65,24 +95,20 @@ export function ligarRede(
         acao.tipo === "quizComecar"
           ? sortear(o.perguntas?.() ?? []).map((p) => (p.opcoes === null ? p : { ...p, opcoes: sortear(p.opcoes) }))
           : [];
-      const resultado = aplicar(estado, sessao, acao, o.participantes, sorteadas);
+      const resultado = aplicar(estado, sessao, acao, o.participantes, {
+        sorteadas,
+        agora: Date.now(),
+        tempoMs: o.tempoDoQuizMs,
+      });
       if (!resultado.ok) return devolver({ ok: false, motivo: resultado.motivo });
-      if (resultado.estado !== estado) {
-        estado = resultado.estado;
-        try {
-          salvar(o.arquivo, estado);
-        } catch (erro) {
-          // A festa segue pela memória; só se perde a retomada depois de um reinício.
-          console.error("Não consegui gravar o estado da festa:", erro);
-        }
-        difundir();
-      }
+      trocar(resultado.estado);
       devolver({ ok: true });
     });
   });
 
   return {
     fechar: async () => {
+      clearTimeout(despertador);
       await io.close();
     },
   };

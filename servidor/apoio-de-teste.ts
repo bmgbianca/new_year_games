@@ -34,6 +34,7 @@ export async function subir(
     pastaWeb?: string | null;
     pastaImagensDoQuiz?: string;
     perguntas?: () => Pergunta[];
+    tempoDoQuizMs?: number;
   } = {},
 ): Promise<Servidor> {
   const arquivo = opcoes.arquivo ?? join(pastaTemporaria(), "festa.json");
@@ -49,6 +50,7 @@ export async function subir(
     participantes: PARTICIPANTES_DE_TESTE,
     arquivo,
     perguntas: opcoes.perguntas,
+    tempoDoQuizMs: opcoes.tempoDoQuizMs,
   });
   await new Promise<void>((pronto) => http.listen(0, pronto));
   const { port } = http.address() as AddressInfo;

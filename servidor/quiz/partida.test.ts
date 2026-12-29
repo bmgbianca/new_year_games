@@ -1,12 +1,14 @@
 import { describe, expect, test } from "vitest";
 import {
   avancar,
+  comPrazo,
   lerPartida,
   novaPartida,
   responder,
   respostaValida,
   revelar,
   sortear,
+  tempoEsgotado,
   todosResponderam,
   visaoDoQuiz,
   type EstadoQuiz,
@@ -204,5 +206,42 @@ describe("partida gravada", () => {
     expect(lerPartida({ ...q, perguntas: [] })).toBeNull();
     expect(lerPartida({ ...q, perguntas: [{ tipo: "mes" }] })).toBeNull();
     expect(lerPartida({ ...q, respostas: [{ ana: 3 }] })).toBeNull();
+  });
+});
+
+describe("tempo para responder", () => {
+  const q = comPrazo(novaPartida(perguntas(3)) as EstadoQuiz, 1_000, 30_000);
+
+  test("a pergunta aberta sabe quando fecha, e cada celular recebe quanto falta", () => {
+    expect(q.prazo).toBe(31_000);
+    expect(visaoDoQuiz(q, "ana", 1_000).restaMs).toBe(30_000);
+    expect(visaoDoQuiz(q, "ana", 21_000).restaMs).toBe(10_000);
+    expect(visaoDoQuiz(q, "ana", 99_000).restaMs).toBe(0);
+  });
+
+  test("o tempo só se esgota na hora marcada, e só com a pergunta aberta", () => {
+    expect(tempoEsgotado(q, 30_999)).toBe(false);
+    expect(tempoEsgotado(q, 31_000)).toBe(true);
+    expect(tempoEsgotado(revelar(q) as EstadoQuiz, 99_000)).toBe(false);
+    expect(tempoEsgotado(novaPartida(perguntas(3)) as EstadoQuiz, 99_000)).toBe(false);
+  });
+
+  test("com a resposta revelada não há contagem", () =>
+    expect(visaoDoQuiz(revelar(q) as EstadoQuiz, "ana", 5_000).restaMs).toBeNull());
+
+  test("uma partida sem prazo não mostra contagem", () =>
+    expect(visaoDoQuiz(novaPartida(perguntas(3)) as EstadoQuiz, "ana", 5_000).restaMs).toBeNull());
+
+  test("quem não respondeu a tempo fica em branco: não acerta e não pontua", () => {
+    const v = visaoDoQuiz(revelar(responder(q, "ana", "certo") as EstadoQuiz) as EstadoQuiz, "beto", 40_000);
+    expect(v.acertaram).toEqual(["ana"]);
+    expect(v.minhaResposta).toBeNull();
+    expect(v.placar).toEqual([{ pessoa: "ana", pontos: 1 }]);
+  });
+
+  test("o prazo é gravado junto com a partida; prazo fora do formato descarta a partida", () => {
+    expect(lerPartida(JSON.parse(JSON.stringify(q)))).toEqual(q);
+    expect(lerPartida({ ...q, prazo: "já" })).toBeNull();
+    expect(lerPartida({ ...q, prazo: undefined })).toBeNull();
   });
 });

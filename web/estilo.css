@@ -865,9 +865,21 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 }
 .quiz .enunciado { text-align: center; text-wrap: balance; font: 700 25px/1.22 var(--titulo); }
 
-.quiz .meses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+.quiz .cronometro { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.quiz .cronometro .trilho {
+  flex: 1;
+  height: 14px;
+  overflow: hidden;
+  border: 2px solid var(--tinta);
+  border-radius: 999px;
+  background: var(--papel);
+}
+.quiz .cronometro .barra { display: block; height: 100%; background: var(--verde); transition: width 0.2s linear; }
+.quiz .cronometro b { min-width: 42px; text-align: right; font: 700 20px var(--titulo); font-variant-numeric: tabular-nums; }
+.quiz .cronometro.acabando .barra { background: var(--vermelho); }
+.quiz .cronometro.acabando b { color: #c62f2f; }
+
 .quiz .opcoes { display: grid; gap: 12px; margin-top: 20px; }
-.quiz .mes,
 .quiz .opcao {
   min-height: 56px;
   padding: 0 4px;
@@ -881,7 +893,6 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 .quiz .opcao { min-height: 60px; padding: 10px 18px; text-align: left; font-size: 20px; line-height: 1.2; }
-.quiz .mes[aria-pressed="true"],
 .quiz .opcao[aria-pressed="true"] {
   background: var(--amarelo);
   box-shadow: 0 1px 0 var(--tinta);
@@ -900,6 +911,19 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 }
 .quiz .campo:focus { outline: 4px solid var(--azul); outline-offset: 2px; }
 .quiz .campo::placeholder { font-weight: 400; color: #a79fc0; }
+/* O seletor de mês: uma linha só, com a setinha desenhada por nós (igual em todo aparelho). */
+.quiz .seletor {
+  padding-right: 52px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1f4d' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 24px;
+  cursor: pointer;
+}
+.quiz .seletor.vazio { font-weight: 400; color: #a79fc0; }
+.quiz .seletor option { font-weight: 400; color: var(--tinta); }
 
 .quiz .cartao {
   margin-top: 20px;

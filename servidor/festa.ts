@@ -1,10 +1,13 @@
 import type { Acao, AmuletoId, CorId, EstadoPublico, Fase, Motivo, Participante } from "../compartilhado/tipos";
+import { TEMPO_POR_PERGUNTA_MS } from "../compartilhado/quiz";
 import {
   avancar,
+  comPrazo,
   novaPartida,
   responder,
   respostaValida,
   revelar,
+  tempoEsgotado,
   todosResponderam,
   visaoDoQuiz,
   type EstadoQuiz,
@@ -55,9 +58,16 @@ export function aplicar(
   sessao: string,
   acao: Acao,
   participantes: Participante[],
-  /** Só para "quizComecar": as perguntas do arquivo, já embaralhadas por quem chama. */
-  sorteadas: Pergunta[] = [],
+  extras: {
+    /** Só para "quizComecar": as perguntas do arquivo, já embaralhadas por quem chama. */
+    sorteadas?: Pergunta[];
+    /** O relógio de quem chama (ms). */
+    agora?: number;
+    /** Quanto tempo cada pergunta do quiz fica aberta. */
+    tempoMs?: number;
+  } = {},
 ): Resultado {
+  const { sorteadas = [], agora = Date.now(), tempoMs = TEMPO_POR_PERGUNTA_MS } = extras;
   const eu = pessoaDaSessao(estado, sessao);
   const meu = eu === null ? null : estado.lugares[eu];
   // Com o hub aberto, quem já está pronta não mexe mais no avatar nem sai.
@@ -121,6 +131,7 @@ export function aplicar(
       if (meu === null) return falha("sem-lugar");
       if (!meu.pronta) return falha("avatar-incompleto");
       if (estado.quiz === null || estado.quiz.etapa !== "pergunta") return falha("quiz-fechado");
+      if (tempoEsgotado(estado.quiz, agora)) return falha("quiz-fechado");
       const pergunta = estado.quiz.perguntas[estado.quiz.rodada];
       if (pergunta === undefined || !respostaValida(pergunta, acao.resposta)) return falha("acao-invalida");
       let quiz = responder(estado.quiz, eu as string, acao.resposta);
@@ -141,14 +152,20 @@ export function aplicar(
         if (estado.fase !== "hub") return falha("quiz-fechado");
         if (estado.quiz !== null && estado.quiz.etapa !== "fim") return falha("quiz-fechado");
         const nova = novaPartida(sorteadas);
-        return nova === null ? falha("sem-perguntas") : certo({ ...estado, quiz: nova });
+        return nova === null ? falha("sem-perguntas") : certo({ ...estado, quiz: comPrazo(nova, agora, tempoMs) });
       }
       if (estado.quiz === null) return falha("quiz-fechado");
       if (acao.tipo === "quizEncerrar") return certo({ ...estado, quiz: null });
       const quiz = acao.tipo === "quizRevelar" ? revelar(estado.quiz) : avancar(estado.quiz);
-      return quiz === null ? falha("quiz-fechado") : certo({ ...estado, quiz });
+      return quiz === null ? falha("quiz-fechado") : certo({ ...estado, quiz: comPrazo(quiz, agora, tempoMs) });
     }
   }
+}
+
+/** Chamado pelo relógio do servidor: se o tempo da pergunta aberta acabou, a resposta aparece. */
+export function esgotarTempo(estado: EstadoFesta, agora: number): EstadoFesta {
+  if (estado.quiz === null || !tempoEsgotado(estado.quiz, agora)) return estado;
+  return { ...estado, quiz: revelar(estado.quiz) ?? estado.quiz };
 }
 
 export function visaoPublica(
@@ -156,12 +173,13 @@ export function visaoPublica(
   sessao: string,
   conectadas: ReadonlySet<string>,
   participantes: Participante[],
+  agora: number = Date.now(),
 ): EstadoPublico {
   const voce = pessoaDaSessao(estado, sessao);
   return {
     fase: estado.fase,
     voce,
-    quiz: estado.quiz === null ? null : visaoDoQuiz(estado.quiz, voce),
+    quiz: estado.quiz === null ? null : visaoDoQuiz(estado.quiz, voce, agora),
     pessoas: participantes.map((p) => {
       const lugar = estado.lugares[p.id];
       return {

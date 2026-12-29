@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Acao, Motivo, Participante } from "../compartilhado/tipos";
-import { aplicar, estadoInicial, pessoaDaSessao, visaoPublica, type EstadoFesta } from "./festa";
+import { aplicar, esgotarTempo, estadoInicial, pessoaDaSessao, visaoPublica, type EstadoFesta } from "./festa";
 
 const P: Participante[] = [
   { id: "ana", nome: "Ana", artigo: "a", foto: null, conduz: true },
@@ -253,8 +253,10 @@ describe("quiz", () => {
     ],
     comAnaEBeto,
   );
+  /** O relógio dos testes: a partida começa neste instante. */
+  const AGORA = 1_000;
   const agir = (estado: EstadoFesta, sessao: string, acao: Acao, perguntas = PERGUNTAS) =>
-    aplicar(estado, sessao, acao, P, perguntas);
+    aplicar(estado, sessao, acao, P, { sorteadas: perguntas, agora: AGORA });
   const depois = (estado: EstadoFesta, passos: Passo[]): EstadoFesta =>
     passos.reduce((e, [sessao, acao]) => {
       const r = agir(e, sessao, acao);
@@ -329,5 +331,48 @@ describe("quiz", () => {
     expect(depois(jogando, [["s1", { tipo: "quizEncerrar" }]]).quiz).toBeNull();
     expect(depois(jogando, [["s1", { tipo: "fecharHub" }]]).quiz).toBeNull();
     expect(recusa(doisNoHub, "s1", { tipo: "quizEncerrar" })).toBe("quiz-fechado");
+  });
+
+  test("cada pergunta abre com 30 segundos, e o celular recebe quanto falta", () => {
+    expect(jogando.quiz?.prazo).toBe(31_000);
+    expect(visaoPublica(jogando, "s2", new Set(), P, 11_000).quiz?.restaMs).toBe(20_000);
+    const segunda = depois(jogando, [
+      ["s1", { tipo: "quizRevelar" }],
+      ["s1", { tipo: "quizAvancar" }],
+    ]);
+    expect(segunda.quiz?.prazo).toBe(31_000);
+    const maisTarde = aplicar(
+      depois(jogando, [["s1", { tipo: "quizRevelar" }]]),
+      "s1",
+      { tipo: "quizAvancar" },
+      P,
+      { agora: 50_000 },
+    );
+    expect(maisTarde.ok && maisTarde.estado.quiz?.prazo).toBe(80_000);
+  });
+
+  test("o tempo por pergunta pode ser outro (para os testes de rede)", () => {
+    const r = aplicar(doisNoHub, "s1", { tipo: "quizComecar" }, P, { sorteadas: PERGUNTAS, agora: 0, tempoMs: 200 });
+    expect(r.ok && r.estado.quiz?.prazo).toBe(200);
+  });
+
+  test("esgotado o tempo, a resposta aparece e quem não respondeu fica em branco", () => {
+    const um = depois(jogando, [["s2", { tipo: "quizResponder", resposta: "3" }]]);
+    expect(esgotarTempo(um, 30_999)).toBe(um);
+    const esgotado = esgotarTempo(um, 31_000);
+    expect(esgotado.quiz?.etapa).toBe("resposta");
+    const v = visaoPublica(esgotado, "s1", new Set(), P, 31_000).quiz;
+    expect(v).toMatchObject({ acertaram: ["beto"], minhaResposta: null, restaMs: null });
+  });
+
+  test("resposta que chega depois do tempo é recusada", () => {
+    const r = aplicar(jogando, "s2", { tipo: "quizResponder", resposta: "3" }, P, { agora: 31_000 });
+    expect(r).toMatchObject({ ok: false, motivo: "quiz-fechado" });
+  });
+
+  test("sem partida, ou com a resposta já revelada, o relógio não muda nada", () => {
+    expect(esgotarTempo(doisNoHub, 99_000)).toBe(doisNoHub);
+    const revelada = depois(jogando, [["s1", { tipo: "quizRevelar" }]]);
+    expect(esgotarTempo(revelada, 99_000)).toBe(revelada);
   });
 });

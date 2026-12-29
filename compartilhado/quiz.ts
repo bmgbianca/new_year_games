@@ -6,6 +6,9 @@ export const PERGUNTAS_DO_QUIZ = 10;
 /** Com empate em primeiro lugar, as perguntas continuam até esta, no máximo. */
 export const LIMITE_COM_EMPATE = 15;
 
+/** Quanto tempo cada pergunta fica aberta. Quem não responde a tempo fica com a resposta em branco. */
+export const TEMPO_POR_PERGUNTA_MS = 30_000;
+
 /** Quantas opções aparecem nas perguntas de completar a frase. */
 export const OPCOES_POR_LACUNA = 3;
 
@@ -55,6 +58,11 @@ export interface QuizPublico {
   previstas: number;
   desempate: boolean;
   pergunta: PerguntaPublica;
+  /**
+   * Com a pergunta aberta: quantos milissegundos faltam, contados pelo servidor na hora do envio
+   * (cada celular conta a partir de quando recebeu, sem depender do próprio relógio). Senão, null.
+   */
+  restaMs: number | null;
   /** Quem já respondeu esta rodada (ids). */
   responderam: string[];
   /** A resposta deste celular nesta rodada, como foi enviada (o mês vai como "1" a "12"). */
