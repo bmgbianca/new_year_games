@@ -1,4 +1,4 @@
-/* As brincadeiras do hub. Nesta etapa, todas ainda "Em preparação". */
+/* As brincadeiras do hub. A Retrospectiva já abre as regras; as outras ainda estão "Em preparação". */
 export interface Jogo {
   id: string;
   icone: string;
@@ -22,7 +22,7 @@ export const JOGOS: Jogo[] = [
     icone: "🗓️",
     cor: "var(--azul)",
     titulo: "Retrospectiva 2026",
-    texto: "Em que mês aconteceu? Teste a memória do ano que passou.",
+    texto: "Perguntas sobre o que rolou em 2026. Quem lembra melhor?",
     meta: ["15 min", "Cada um por si"],
   },
   {
