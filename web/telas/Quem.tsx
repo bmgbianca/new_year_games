@@ -1,9 +1,11 @@
 import { useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import type { PessoaPublica } from "../../compartilhado/tipos";
+import { Escolha } from "../pecas/Escolha";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
 import { comArtigoNoInicio, souFulano } from "../textos";
+import { comTransicao, VIAJANTE } from "../transicao";
 import type { PropsDeTela } from "./tipos";
 
 function Foto({ pessoa, estilo }: { pessoa: PessoaPublica; estilo?: CSSProperties }) {
@@ -17,25 +19,6 @@ function Foto({ pessoa, estilo }: { pessoa: PessoaPublica; estilo?: CSSPropertie
       )}
     </span>
   );
-}
-
-/** O navegador sabe animar a passagem de uma tela para a outra (a foto "viaja" e cresce)? */
-function sabeTransitar(): boolean {
-  return "startViewTransition" in document && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** Faz a mudança com a animação do navegador, quando ele tem; sem ela, muda na hora. */
-function comTransicao(mudar: () => void): Promise<void> {
-  if (!sabeTransitar()) {
-    mudar();
-    return Promise.resolve();
-  }
-  return document
-    .startViewTransition(() => flushSync(mudar))
-    .finished.then(
-      () => undefined,
-      () => undefined,
-    );
 }
 
 /** Primeira tela: cada pessoa toca na própria foto e confirma que é ela. */
@@ -82,7 +65,7 @@ export function Quem({ estado, agir, mudarLocal }: PropsDeTela) {
                 className={p.entrou ? "rosto ocupado" : "rosto"}
                 onClick={() => (p.entrou ? setAssumindo(p.id) : escolher(p.id))}
               >
-                <Foto pessoa={p} estilo={p.id === viajante ? { viewTransitionName: "escolhida" } : undefined} />
+                <Foto pessoa={p} estilo={p.id === viajante ? VIAJANTE : undefined} />
                 <span>{p.nome}</span>
                 {p.entrou && <span className="ja">já entrou</span>}
               </button>
@@ -96,10 +79,9 @@ export function Quem({ estado, agir, mudarLocal }: PropsDeTela) {
         </>
       ) : (
         <>
-          <div className={sabeTransitar() ? "escolha" : "escolha crescer"} role="status">
+          <Escolha nome={escolhida.nome}>
             <Foto pessoa={escolhida} />
-            <span>{escolhida.nome}</span>
-          </div>
+          </Escolha>
           <div className="empurra dupla">
             <button type="button" className="botao" onClick={() => entrar(escolhida.id, false)}>
               {souFulano(escolhida)}
