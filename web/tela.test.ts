@@ -8,6 +8,7 @@ function estado(fase: Fase, eu: Partial<PessoaPublica> | null): EstadoPublico {
   const ana: PessoaPublica = {
     id: "ana",
     nome: "Ana",
+    artigo: "a",
     foto: null,
     conduz: true,
     entrou: eu !== null,

@@ -116,6 +116,7 @@ export function visaoPublica(
       return {
         id: p.id,
         nome: p.nome,
+        artigo: p.artigo,
         foto: p.foto,
         conduz: p.conduz,
         entrou: lugar !== undefined,

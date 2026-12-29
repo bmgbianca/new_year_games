@@ -6,15 +6,16 @@ import { NOME_DE_FOTO } from "./nome-de-foto";
 
 /* As sete pessoas da festa, na ordem em que aparecem na tela "Quem é você?".
    Mora só no servidor: nomes e fotos nunca entram no pacote das telas.
+   `artigo` é o que vai antes do nome na tela ("Sou a Denise!", "Sou o Lucas!"), como a Bianca informou.
    `foto` é o nome do arquivo dentro da pasta fotos/. Só uma pessoa tem `conduz: true`. */
 export const PARTICIPANTES: Participante[] = [
-  { id: "bianca", nome: "Bianca", foto: "bianca.jpg", conduz: true },
-  { id: "denise", nome: "Denise", foto: "denise.jpg", conduz: false },
-  { id: "giovanni", nome: "Giovanni", foto: "giovanni.jpg", conduz: false },
-  { id: "lucas", nome: "Lucas", foto: "lucas.jpg", conduz: false },
-  { id: "pedro", nome: "Pedro", foto: "pedro.jpg", conduz: false },
-  { id: "sergio", nome: "Sérgio", foto: "sergio.jpg", conduz: false },
-  { id: "talita", nome: "Talita", foto: "talita.jpg", conduz: false },
+  { id: "bianca", nome: "Bianca", artigo: "a", foto: "bianca.jpg", conduz: true },
+  { id: "denise", nome: "Denise", artigo: "a", foto: "denise.jpg", conduz: false },
+  { id: "giovanni", nome: "Giovanni", artigo: "o", foto: "giovanni.jpg", conduz: false },
+  { id: "lucas", nome: "Lucas", artigo: "o", foto: "lucas.jpg", conduz: false },
+  { id: "pedro", nome: "Pedro", artigo: "o", foto: "pedro.jpg", conduz: false },
+  { id: "sergio", nome: "Sérgio", artigo: "o", foto: "sergio.jpg", conduz: false },
+  { id: "talita", nome: "Talita", artigo: "a", foto: "talita.jpg", conduz: false },
 ];
 
 /**
@@ -42,6 +43,9 @@ export function conferirParticipantes(lista: Participante[], pastaFotos: string)
     if (nome === "") problemas.push(`A pessoa "${p.id}" está sem nome.`);
     else if (nomes.has(nome)) problemas.push(`Dois participantes com o mesmo nome na tela: ${nome}.`);
     nomes.add(nome);
+    if (p.artigo !== "a" && p.artigo !== "o") {
+      problemas.push(`Falta o artigo ("a" ou "o") de ${nome || p.id}.`);
+    }
     if (p.foto !== null) {
       if (!NOME_DE_FOTO.test(p.foto)) {
         problemas.push(`O nome da foto "${p.foto}" precisa ser como "ana.jpg": minúsculas, sem acento nem pastas.`);

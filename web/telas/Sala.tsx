@@ -4,6 +4,7 @@ import type { EstadoPublico } from "../../compartilhado/tipos";
 import { Avatar } from "../pecas/Avatar";
 import { Marca } from "../pecas/Marca";
 import { euNaFesta, type PropsDeTela } from "./tipos";
+import { comArtigo } from "../textos";
 
 /** A lista de quem já está pronta. Na sala, a linha da própria pessoa abre a troca de avatar. */
 export function ListaDaSala(props: { estado: EstadoPublico; aoTocarEmMim?: () => void }) {
@@ -78,7 +79,7 @@ export function Sala({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { a
           </button>
         ) : (
           <p className="espera" role="status">
-            Esperando {quemConduz ? quemConduz.nome : "quem conduz"} abrir as brincadeiras
+            Esperando {quemConduz ? comArtigo(quemConduz) : "quem conduz"} abrir as brincadeiras
           </p>
         )}
       </div>

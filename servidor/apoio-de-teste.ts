@@ -13,9 +13,9 @@ import { ligarRede } from "./rede";
 export const CHAVE = "segredo";
 
 export const PARTICIPANTES_DE_TESTE: Participante[] = [
-  { id: "ana", nome: "Ana", foto: null, conduz: true },
-  { id: "beto", nome: "Beto", foto: null, conduz: false },
-  { id: "caio", nome: "Caio", foto: null, conduz: false },
+  { id: "ana", nome: "Ana", artigo: "a", foto: null, conduz: true },
+  { id: "beto", nome: "Beto", artigo: "o", foto: null, conduz: false },
+  { id: "caio", nome: "Caio", artigo: "o", foto: null, conduz: false },
 ];
 
 export const pastaTemporaria = () => mkdtempSync(join(tmpdir(), "virada-"));

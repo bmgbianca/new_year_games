@@ -3,9 +3,9 @@ import type { Acao, Motivo, Participante } from "../compartilhado/tipos";
 import { aplicar, estadoInicial, pessoaDaSessao, visaoPublica, type EstadoFesta } from "./festa";
 
 const P: Participante[] = [
-  { id: "ana", nome: "Ana", foto: null, conduz: true },
-  { id: "beto", nome: "Beto", foto: null, conduz: false },
-  { id: "caio", nome: "Caio", foto: null, conduz: false },
+  { id: "ana", nome: "Ana", artigo: "a", foto: null, conduz: true },
+  { id: "beto", nome: "Beto", artigo: "o", foto: null, conduz: false },
+  { id: "caio", nome: "Caio", artigo: "o", foto: null, conduz: false },
 ];
 
 type Passo = [sessao: string, acao: Acao];
@@ -211,6 +211,11 @@ describe("visão pública", () => {
     expect(v.pessoas[1]).toMatchObject({ entrou: false, amuleto: null, cor: null, pronta: false, ausente: false });
     expect(JSON.stringify(v)).not.toContain("s1");
     expect(visaoPublica(comAnaPronta, "s1", new Set(["s1"]), P).pessoas[0].ausente).toBe(false);
+  });
+
+  test("cada pessoa leva o seu artigo, para a tela dizer \"Sou a Ana\" e \"Sou o Beto\"", () => {
+    const v = visaoPublica(estadoInicial(), "s1", new Set(), P);
+    expect(v.pessoas.map((p) => p.artigo)).toEqual(["a", "o", "o"]);
   });
 
   test("para quem não tem lugar, voce é nulo", () =>

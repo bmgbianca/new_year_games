@@ -5,6 +5,7 @@ import { Folha } from "../pecas/Folha";
 import { IconeAmuleto } from "../pecas/IconeAmuleto";
 import { Marca } from "../pecas/Marca";
 import { euNaFesta, type PropsDeTela } from "./tipos";
+import { comArtigo, deFulano } from "../textos";
 
 /** Segunda tela: o amuleto, que é de uma pessoa só. */
 export function Amuleto({ estado, agir, local, mudarLocal }: PropsDeTela) {
@@ -41,13 +42,13 @@ export function Amuleto({ estado, agir, local, mudarLocal }: PropsDeTela) {
               className="amuleto"
               disabled={dono !== undefined}
               aria-pressed={eu.amuleto === a.id}
-              aria-label={dono ? `${a.nome}, já é de ${dono.nome}` : undefined}
+              aria-label={dono ? `${a.nome}, já é ${deFulano(dono)}` : undefined}
               onClick={() => void agir({ tipo: "escolherAmuleto", amuleto: a.id })}
             >
               <span className="disco">
                 <IconeAmuleto id={a.id} />
               </span>
-              <span>{dono ? `É de ${dono.nome}` : a.nome}</span>
+              <span>{dono ? `É ${deFulano(dono)}` : a.nome}</span>
             </button>
           );
         })}
@@ -55,7 +56,7 @@ export function Amuleto({ estado, agir, local, mudarLocal }: PropsDeTela) {
 
       {editando && (
         <button type="button" className="link" onClick={() => setSaindo(true)}>
-          Não sou {eu.nome}
+          Não sou {comArtigo(eu)}
         </button>
       )}
 
@@ -71,8 +72,8 @@ export function Amuleto({ estado, agir, local, mudarLocal }: PropsDeTela) {
       </div>
 
       <Folha aberta={saindo} aoFechar={() => setSaindo(false)} rotulo="Sair deste lugar">
-        <h3>Você não é {eu.nome}?</h3>
-        <p>O lugar de {eu.nome} fica livre de novo, e o amuleto também.</p>
+        <h3>Você não é {comArtigo(eu)}?</h3>
+        <p>O lugar {deFulano(eu)} fica livre de novo, e o amuleto também.</p>
         <div className="acoes">
           <button
             type="button"
@@ -83,7 +84,7 @@ export function Amuleto({ estado, agir, local, mudarLocal }: PropsDeTela) {
               void agir({ tipo: "desfazer" });
             }}
           >
-            Não sou {eu.nome}
+            Não sou {comArtigo(eu)}
           </button>
           <button type="button" className="botao-leve largo" onClick={() => setSaindo(false)}>
             Cancelar

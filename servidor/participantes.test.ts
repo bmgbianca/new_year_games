@@ -8,8 +8,8 @@ import { conferirParticipantes, PARTICIPANTES } from "./participantes";
 const pasta = mkdtempSync(join(tmpdir(), "virada-fotos-"));
 writeFileSync(join(pasta, "ana.jpg"), "foto");
 
-const ana: Participante = { id: "ana", nome: "Ana", foto: "ana.jpg", conduz: true };
-const beto: Participante = { id: "beto", nome: "Beto", foto: null, conduz: false };
+const ana: Participante = { id: "ana", nome: "Ana", artigo: "a", foto: "ana.jpg", conduz: true };
+const beto: Participante = { id: "beto", nome: "Beto", artigo: "o", foto: null, conduz: false };
 
 test("uma lista certa não tem problema nenhum", () => expect(conferirParticipantes([ana, beto], pasta)).toEqual([]));
 
@@ -43,7 +43,13 @@ test("foto que não existe na pasta, ou com nome fora do padrão", () => {
 });
 
 test("mais gente do que amuletos, ou ninguém", () => {
-  const oito = Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, nome: `P${i}`, foto: null, conduz: i === 0 }));
+  const oito = Array.from({ length: 8 }, (_, i) => ({ id: `p${i}`, nome: `P${i}`, artigo: "a" as const, foto: null, conduz: i === 0 }));
   expect(conferirParticipantes(oito, pasta).join(" ")).toMatch(/amuleto/);
   expect(conferirParticipantes([], pasta)).not.toEqual([]);
+});
+
+test("artigo que não é \"a\" nem \"o\"", () => {
+  const semArtigo = { id: "beto", nome: "Beto", foto: null, conduz: false } as unknown as Participante;
+  expect(conferirParticipantes([ana, semArtigo], pasta).join(" ")).toMatch(/artigo.*Beto/);
+  expect(conferirParticipantes([ana, { ...beto, artigo: "os" as "o" }], pasta).join(" ")).toMatch(/artigo/);
 });

@@ -679,3 +679,74 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
   .cores { gap: 14px 7px; margin-top: 16px; }
   .desejo { margin: 14px 0 12px; }
 }
+
+/* ---------- Quem: a foto escolhida, grande e sozinha no centro ---------- */
+
+.escolha {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin: 26px 0 24px;
+  font: 700 32px/1.1 var(--titulo);
+}
+.escolha .foto {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(176px, 24vh);
+  width: min(176px, 24dvh);
+  aspect-ratio: 1;
+  border: 3px solid var(--tinta);
+  border-radius: 50%;
+  font: 700 68px var(--titulo);
+  color: #a79fc0;
+  background: #ebe6f5;
+  box-shadow: 0 0 0 4px var(--paz), 0 0 0 9px var(--tinta);
+  view-transition-name: escolhida;
+}
+.escolha .foto img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.escolha .foto::after {
+  content: "✓";
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 3px solid var(--tinta);
+  border-radius: 50%;
+  font: 700 24px var(--titulo);
+  color: var(--tinta);
+  background: var(--verde);
+}
+.empurra.dupla { display: grid; gap: 14px; }
+
+/* A foto "viaja" da grade até o centro e cresce; as outras somem. */
+::view-transition-group(escolhida) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 0.26s; }
+
+/* Navegador sem essa animação: a foto só cresce no lugar. */
+.escolha.crescer .foto { animation: crescer 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes crescer {
+  from { opacity: 0.2; transform: scale(0.4); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Telas baixas: a foto escolhida e os dois botões cabem sem rolar. */
+@media (max-height: 760px) {
+  .escolha { gap: 10px; margin: 12px 0 14px; font-size: 28px; }
+  .escolha .foto { width: min(160px, 21vh); width: min(160px, 21dvh); font-size: 56px; }
+  .escolha .foto::after { width: 40px; height: 40px; font-size: 21px; }
+  .empurra.dupla { gap: 12px; }
+}
