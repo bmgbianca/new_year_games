@@ -4,16 +4,17 @@ import { AMULETOS } from "../compartilhado/catalogo";
 import type { Participante } from "../compartilhado/tipos";
 import { NOME_DE_FOTO } from "./nome-de-foto";
 
-/* As sete pessoas da festa. Mora só no servidor: nomes e fotos nunca entram no pacote das telas.
-   Por enquanto são os nomes de exemplo do protótipo; os reais entram na Tarefa 9. */
+/* As sete pessoas da festa, na ordem em que aparecem na tela "Quem é você?".
+   Mora só no servidor: nomes e fotos nunca entram no pacote das telas.
+   `foto` é o nome do arquivo dentro da pasta fotos/. Só uma pessoa tem `conduz: true`. */
 export const PARTICIPANTES: Participante[] = [
-  { id: "roberto", nome: "Roberto", foto: null, conduz: false },
-  { id: "helena", nome: "Helena", foto: null, conduz: false },
-  { id: "camila", nome: "Camila", foto: null, conduz: false },
-  { id: "marina", nome: "Marina", foto: null, conduz: true },
-  { id: "diego", nome: "Diego", foto: null, conduz: false },
-  { id: "rafael", nome: "Rafael", foto: null, conduz: false },
-  { id: "lucas", nome: "Lucas", foto: null, conduz: false },
+  { id: "bianca", nome: "Bianca", foto: "bianca.jpg", conduz: true },
+  { id: "denise", nome: "Denise", foto: "denise.jpg", conduz: false },
+  { id: "giovanni", nome: "Giovanni", foto: "giovanni.jpg", conduz: false },
+  { id: "lucas", nome: "Lucas", foto: "lucas.jpg", conduz: false },
+  { id: "pedro", nome: "Pedro", foto: "pedro.jpg", conduz: false },
+  { id: "sergio", nome: "Sérgio", foto: "sergio.jpg", conduz: false },
+  { id: "talita", nome: "Talita", foto: "talita.jpg", conduz: false },
 ];
 
 /**
