@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { lerAmbiente, type Ambiente } from "./ambiente";
 import { criarApp } from "./app";
-import { PARTICIPANTES } from "./participantes";
+import { conferirParticipantes, PARTICIPANTES } from "./participantes";
 import { ligarRede } from "./rede";
 
 let ambiente: Ambiente;
@@ -10,6 +10,12 @@ try {
   ambiente = lerAmbiente(process.env);
 } catch (erro) {
   console.error((erro as Error).message);
+  process.exit(1);
+}
+
+const problemas = conferirParticipantes(PARTICIPANTES, "fotos");
+if (problemas.length > 0) {
+  console.error(["A lista de participantes tem problemas:", ...problemas].join("\n- "));
   process.exit(1);
 }
 

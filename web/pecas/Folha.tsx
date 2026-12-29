@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /** A folha que sobe do rodapé: detalhes de uma brincadeira e pedidos de confirmação. */
 export function Folha(props: { aberta: boolean; aoFechar(): void; rotulo: string; alta?: boolean; children: ReactNode }) {
@@ -20,7 +21,8 @@ export function Folha(props: { aberta: boolean; aoFechar(): void; rotulo: string
   }, [aberta, aoFechar]);
 
   if (!aberta) return null;
-  return (
+  // Direto no <body>: dentro de uma tela animada, "position: fixed" deixaria de valer para a janela.
+  return createPortal(
     <div
       className="fundo-folha"
       onClick={(e) => {
@@ -37,6 +39,7 @@ export function Folha(props: { aberta: boolean; aoFechar(): void; rotulo: string
         <div className="alca" />
         {props.children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -23,8 +23,17 @@ export interface Festa {
 const SEM_CONEXAO: Resposta = { ok: false, motivo: "sem-conexao" };
 
 /** A ligação deste celular com a festa, sem nada de React: dá para testar contra um servidor de verdade. */
-export function ligarFesta(o: { guardas: Guardas; endereco: { hash: string }; base?: string }): Festa {
+export function ligarFesta(o: {
+  guardas: Guardas;
+  endereco: { hash: string };
+  base?: string;
+  /** Só para testes: o `fetch` a usar e quanto esperar pelo cookie das fotos antes de seguir sem ele. */
+  buscar?: typeof fetch;
+  esperaDoPasse?: number;
+}): Festa {
   const base = o.base ?? "";
+  const buscar = o.buscar ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const esperaDoPasse = o.esperaDoPasse ?? 4000;
   const chave = lerChave(o.endereco, o.guardas);
   let atual: Retrato = { situacao: chave === null ? "sem-chave" : "conectando", estado: null, chave };
   const ouvintes = new Set<() => void>();
@@ -50,15 +59,17 @@ export function ligarFesta(o: { guardas: Guardas; endereco: { hash: string }; ba
   async function pedirPasse(): Promise<void> {
     if (temPasse || chave === null) return;
     try {
-      const resposta = await fetch(`${base}/api/chave`, {
+      const resposta = await buscar(`${base}/api/chave`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ chave }),
+        // Num Wi-Fi ruim o pedido pode ficar pendurado: desiste e deixa a conexão ao vivo seguir.
+        signal: AbortSignal.timeout(esperaDoPasse),
       });
       if (resposta.status === 401) recusar();
       else if (resposta.ok) temPasse = true;
     } catch {
-      // Sem rede agora: tenta de novo quando a conexão ao vivo ligar.
+      // Sem rede ou sem resposta agora: tenta de novo quando a conexão ao vivo ligar.
     }
   }
 

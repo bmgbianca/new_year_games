@@ -86,3 +86,25 @@ test("outro aparelho assume o lugar: este recebe voce nulo", async () => {
   await quando(festa, (x) => x.estado?.voce === null && x.estado.pessoas[0].entrou);
   outro.fechar();
 });
+
+test("o pedido do cookie das fotos trava (Wi-Fi ruim): a conexão ao vivo liga mesmo assim", async () => {
+  const s = await subir();
+  servidores.push(s);
+  let chamadas = 0;
+  const travado = ((_url: unknown, init?: RequestInit) => {
+    chamadas += 1;
+    return new Promise<Response>((_resolver, rejeitar) => {
+      init?.signal?.addEventListener("abort", () => rejeitar(new Error("abortado")));
+    });
+  }) as typeof fetch;
+  const festa = ligarFesta({
+    guardas: { local: novoStorage(), aba: novoStorage() },
+    endereco: { hash: `#k=${CHAVE}` },
+    base: s.url,
+    buscar: travado,
+    esperaDoPasse: 100,
+  });
+  festas.push(festa);
+  await quando(festa, (x) => x.situacao === "ligada" && x.estado !== null);
+  expect(chamadas).toBeGreaterThan(0);
+});

@@ -499,6 +499,7 @@ h1, h2, h3, p { margin: 0; }
   background: var(--papel);
   box-shadow: 0 4px 0 var(--tinta);
   cursor: pointer;
+  min-height: 56px;
 }
 .gente-mini .pilha { display: flex; }
 .gente-mini .pilha span {
@@ -655,3 +656,26 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 .pessoa .trocar { text-decoration: underline; text-underline-offset: 3px; }
 .folha .lista-gente { margin: 18px 0 22px; }
 .folha .pessoa .quer { margin: 0; font-size: 15.5px; }
+
+/* Celular de verdade, com as barras do navegador, tem bem menos altura que a tela inteira:
+   a primeira tela encolhe para as sete fotos caberem acima do botão. */
+@media (max-height: 760px) {
+  .tela { padding-top: calc(18px + env(safe-area-inset-top)); }
+  .tela-quem .selo { display: none; }
+  .tela-quem .marca { margin: 4px 0 14px; }
+  .tela-quem .marca h1 { font-size: 54px; }
+  .tela-quem .marca h1 span { -webkit-text-stroke-width: 2.5px; text-shadow: 0 4px 0 var(--tinta); }
+  .tela-quem .marca .ano { gap: 9px; margin-top: 8px; font-size: 22px; }
+  .tela-quem .marca .ano::before, .tela-quem .marca .ano::after { width: 11px; height: 11px; }
+  .tela-quem .titulo.centro { font-size: 27px; }
+  .tela-quem .rostos { gap: 12px 2px; margin: 14px 0 16px; }
+  /* quatro por fileira, com a foto do maior tamanho que couber na largura do aparelho */
+  .tela-quem .rosto { width: calc((100% - 6px) / 4); gap: 7px; overflow-wrap: anywhere; }
+  .tela-quem .rosto .foto { width: min(78px, 92%); height: auto; aspect-ratio: 1; font-size: 32px; box-shadow: 0 4px 0 var(--tinta); }
+  .avatar.grande { width: 96px; height: 96px; margin-bottom: 12px; font-size: 42px; }
+  /* amuletos em duas fileiras (4 + 3) e cores em duas (5 + 4), mesmo nos aparelhos mais estreitos */
+  .amuletos { gap: 12px 4px; margin: 16px 0 18px; }
+  .amuleto { width: calc((100% - 12px) / 4); }
+  .cores { gap: 14px 7px; margin-top: 16px; }
+  .desejo { margin: 14px 0 12px; }
+}

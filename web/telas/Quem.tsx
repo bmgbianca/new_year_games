@@ -31,7 +31,7 @@ export function Quem({ estado, agir, mudarLocal }: PropsDeTela) {
   }
 
   return (
-    <main className="tela">
+    <main className="tela tela-quem">
       <span className="selo">Nossa festa de Réveillon</span>
       <Marca tamanho="grande" />
 

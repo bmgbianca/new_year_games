@@ -106,3 +106,13 @@ test("sem pasta web, a raiz responde 404 em vez de cair", async () => {
   expect((await fetch(`${semWeb.url}/`)).status).toBe(404);
   await semWeb.fechar();
 });
+
+test("a foto sai marcada como privada, para nenhum cache no caminho guardar um rosto e entregar sem cookie", async () => {
+  const { cookie } = await cookieDaFesta(CHAVE);
+  const foto = await pegar("/fotos/ana.jpg", cookie!);
+  expect(foto.status).toBe(200);
+  expect(foto.headers.get("cache-control")).toMatch(/private/);
+  expect(foto.headers.get("cache-control")).not.toMatch(/public/);
+  expect(foto.headers.get("vary")).toMatch(/cookie/i);
+  expect((await pegar("/fotos/ana.jpg")).headers.get("cache-control")).toBe("no-store");
+});

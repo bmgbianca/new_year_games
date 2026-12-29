@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import express from "express";
+import { NOME_DE_FOTO } from "./nome-de-foto";
 import { iguais, passeDaFesta } from "./segredo";
 
 const SETE_DIAS = 7 * 24 * 60 * 60 * 1000;
-const NOME_DE_FOTO = /^[a-z0-9][a-z0-9-]*\.(jpg|jpeg|png|webp)$/;
 
 function cookie(cabecalho: string | undefined, nome: string): string | null {
   for (const parte of (cabecalho ?? "").split(";")) {
@@ -59,6 +59,9 @@ export function criarApp(o: {
   });
 
   app.get("/fotos/:arquivo", (pedido, resposta) => {
+    // Um rosto nunca pode ficar guardado num cache do caminho e sair para quem não tem o cookie.
+    resposta.setHeader("Vary", "Cookie");
+    resposta.setHeader("Cache-Control", "no-store");
     if (!iguais(cookie(pedido.headers.cookie, "festa"), passe)) {
       resposta.status(401).end();
       return;
@@ -68,7 +71,12 @@ export function criarApp(o: {
       resposta.status(404).end();
       return;
     }
-    resposta.sendFile(nome, { root: resolve(o.pastaFotos), maxAge: "1h" }, (erro) => {
+    const envio = {
+      root: resolve(o.pastaFotos),
+      cacheControl: false,
+      headers: { "Cache-Control": "private, max-age=3600" },
+    };
+    resposta.sendFile(nome, envio, (erro) => {
       if (erro && !resposta.headersSent) resposta.status(404).end();
     });
   });
