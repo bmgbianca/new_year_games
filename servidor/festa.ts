@@ -86,8 +86,8 @@ export function aplicar(
     }
 
     case "desfazer": {
+      // Sair vale sempre, até com as brincadeiras abertas: ninguém fica preso a um lugar.
       if (meu === null) return falha("sem-lugar");
-      if (travado) return falha("hub-aberto");
       return certo({ ...estado, lugares: semLugar(estado.lugares, eu) });
     }
 

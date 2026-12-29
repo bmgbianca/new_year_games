@@ -83,8 +83,24 @@ describe("lugares", () => {
   test("desfazer depois de pronta, na sala, libera o lugar", () =>
     expect(seguir([["s1", { tipo: "desfazer" }]], comAnaPronta).lugares.ana).toBeUndefined());
 
-  test("desfazer com o hub aberto e avatar pronto", () =>
-    expect(motivo(comHubAberto, "s1", { tipo: "desfazer" })).toBe("hub-aberto"));
+  test("com as brincadeiras abertas, a pessoa ainda consegue sair e voltar às fotos", () => {
+    const e = seguir([["s1", { tipo: "desfazer" }]], comHubAberto);
+    expect(e.lugares.ana).toBeUndefined();
+    expect(pessoaDaSessao(e, "s1")).toBeNull();
+    expect(e.fase).toBe("hub");
+  });
+
+  test("quem saiu com as brincadeiras abertas pode entrar como outra pessoa", () => {
+    const e = seguir(
+      [
+        ["s1", { tipo: "desfazer" }],
+        ["s1", { tipo: "entrar", pessoa: "beto" }],
+      ],
+      comHubAberto,
+    );
+    expect(pessoaDaSessao(e, "s1")).toBe("beto");
+    expect(e.lugares.ana).toBeUndefined();
+  });
 
   test("ação de quem não tem lugar", () =>
     expect(motivo(estadoInicial(), "s9", { tipo: "confirmar" })).toBe("sem-lugar"));

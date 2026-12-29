@@ -4,13 +4,15 @@ import { JOGOS, type Jogo } from "../jogos";
 import { Contagem } from "../pecas/Contagem";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
+import { comArtigo, deFulano } from "../textos";
 import { ListaDaSala } from "./Sala";
 import { euNaFesta, type PropsDeTela } from "./tipos";
 
 /** Quinta tela: a contagem para 2027 e as brincadeiras. */
-export function Hub({ estado, aoConduzir }: PropsDeTela & { aoConduzir(): void }) {
+export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { aoConduzir(): void }) {
   const [jogo, setJogo] = useState<Jogo | null>(null);
   const [vendoSala, setVendoSala] = useState(false);
+  const [saindo, setSaindo] = useState(false);
   const eu = euNaFesta(estado);
   if (eu === undefined) return null;
   const prontas = estado.pessoas.filter((p) => p.pronta);
@@ -72,6 +74,34 @@ export function Hub({ estado, aoConduzir }: PropsDeTela & { aoConduzir(): void }
           </button>
         ))}
       </div>
+
+      <button type="button" className="link" onClick={() => setSaindo(true)}>
+        Sair e voltar às fotos
+      </button>
+
+      <Folha aberta={saindo} aoFechar={() => setSaindo(false)} rotulo="Sair e voltar às fotos">
+        <h3>Voltar às fotos?</h3>
+        <p>
+          Você deixa de ser {comArtigo(eu)} neste celular. O lugar {deFulano(eu)} fica livre de novo, e o amuleto
+          também.
+        </p>
+        <div className="acoes">
+          <button
+            type="button"
+            className="botao"
+            onClick={() => {
+              setSaindo(false);
+              mudarLocal({ passo: "amuleto", editando: false });
+              void agir({ tipo: "desfazer" });
+            }}
+          >
+            Sair
+          </button>
+          <button type="button" className="botao-leve largo" onClick={() => setSaindo(false)}>
+            Ficar aqui
+          </button>
+        </div>
+      </Folha>
 
       <Folha aberta={jogo !== null} aoFechar={() => setJogo(null)} rotulo={jogo?.titulo ?? ""}>
         {jogo && (
