@@ -62,7 +62,7 @@ fotos/                       fotos dos participantes (servidas só com a chave)
 
 ---
 
-### Tarefa 1: Esqueleto publicado no Render
+### Task 1: Esqueleto publicado no Render
 
 O menor app possível no ar, para provar em celulares de verdade o que é arriscado: conexão ao vivo pelo Render, reconexão depois de bloquear a tela, memória do navegador e disco persistente.
 
@@ -129,7 +129,7 @@ services:
 
 ---
 
-### Tarefa 2: Regras da festa
+### Task 2: Regras da festa
 
 **Files:**
 - Create: `compartilhado/catalogo.ts`, `compartilhado/tipos.ts`, `servidor/festa.ts`
@@ -250,7 +250,7 @@ Os testes com corpo em comentário seguem o mesmo molde dos vizinhos; o comentá
 
 ---
 
-### Tarefa 3: Estado gravado em arquivo
+### Task 3: Estado gravado em arquivo
 
 **Files:**
 - Create: `servidor/armazem.ts`
@@ -292,7 +292,7 @@ test("descarta o que não vale e mantém o resto", () => {
 
 ---
 
-### Tarefa 4: Servidor ao vivo, com chave da festa
+### Task 4: Servidor ao vivo, com chave da festa
 
 Substitui o esqueleto da Tarefa 1 pelo servidor de verdade.
 
@@ -376,7 +376,7 @@ test("toda resposta leva X-Robots-Tag: noindex e /robots.txt proíbe tudo", asyn
 
 ---
 
-### Tarefa 5: Conexão no celular e escolha da tela
+### Task 5: Conexão no celular e escolha da tela
 
 **Files:**
 - Create: `web/memoria.ts`, `web/conexao.ts`, `web/tela.ts`, `web/telas/SemChave.tsx`
@@ -435,7 +435,7 @@ test("pronta com hub aberto vai para o hub mesmo se estava editando", () =>
 
 ---
 
-### Tarefa 6: Visual e as três telas de entrada
+### Task 6: Visual e as três telas de entrada
 
 **Files:**
 - Create: `web/estilo.css`, `web/pecas/Marca.tsx`, `web/pecas/IconeAmuleto.tsx`, `web/pecas/Avatar.tsx`, `web/pecas/Folha.tsx`, `web/pecas/Confete.tsx`, `web/telas/Quem.tsx`, `web/telas/Amuleto.tsx`, `web/telas/Cor.tsx`
@@ -454,7 +454,7 @@ test("pronta com hub aberto vai para o hub mesmo se estava editando", () =>
 
 ---
 
-### Tarefa 7: Sala, hub e o menu de quem conduz
+### Task 7: Sala, hub e o menu de quem conduz
 
 **Files:**
 - Create: `web/pecas/Contagem.tsx`, `web/telas/Sala.tsx`, `web/telas/Hub.tsx`, `web/telas/MenuConduzir.tsx`
@@ -472,7 +472,7 @@ test("pronta com hub aberto vai para o hub mesmo se estava editando", () =>
 
 ---
 
-### Tarefa 8: Prova final em celulares
+### Task 8: Prova final em celulares
 
 **Files:**
 - Modify: `docs/superpowers/specs/2026-12-29-hub-da-virada-design.md` (só se algo observado contrariar o desenho)
@@ -485,7 +485,7 @@ test("pronta com hub aberto vai para o hub mesmo se estava editando", () =>
 
 ---
 
-### Tarefa 9: Nomes e fotos de verdade
+### Task 9: Nomes e fotos de verdade
 
 Só começa quando os sete nomes, as fotos e quem conduz chegarem. Pode ser feita a qualquer momento depois da Tarefa 4.
 
