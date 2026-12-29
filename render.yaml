@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: virada-2027
+    runtime: node
+    region: virginia
+    plan: starter
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /saude
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CHAVE_DA_FESTA
+        generateValue: true
+      - key: PASTA_DE_DADOS
+        value: /var/data
+    disk:
+      name: dados
+      mountPath: /var/data
+      sizeGB: 1

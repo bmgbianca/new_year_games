@@ -1,0 +1,21 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+const servidor = "http://localhost:3000";
+
+export default defineConfig({
+  plugins: [react()],
+  build: { outDir: "dist" },
+  server: {
+    port: 5173,
+    proxy: {
+      "/socket.io": { target: servidor, ws: true },
+      "/api": servidor,
+      "/fotos": servidor,
+      "/saude": servidor,
+    },
+  },
+  test: {
+    include: ["servidor/**/*.test.ts", "web/**/*.test.ts"],
+  },
+});
