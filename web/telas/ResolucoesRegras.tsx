@@ -1,28 +1,27 @@
 import { useEffect, type CSSProperties } from "react";
-import { RESOLUCOES_POR_PESSOA } from "../../compartilhado/resolucoes";
+import { DESEJOS_POR_PESSOA, RESOLUCOES_POR_PESSOA, TEMPO_POR_VOTACAO_MS } from "../../compartilhado/resolucoes";
 import { Marca } from "../pecas/Marca";
 import { comArtigo } from "../textos";
 import { euNaFesta, type PropsDeTela } from "./tipos";
 
-const POR_EXTENSO: Record<number, string> = { 2: "duas", 3: "três", 4: "quatro", 5: "cinco" };
-const TANTAS = POR_EXTENSO[RESOLUCOES_POR_PESSOA] ?? String(RESOLUCOES_POR_PESSOA);
+const SEGUNDOS = TEMPO_POR_VOTACAO_MS / 1000;
 
 /** As três etapas, na ordem em que acontecem. */
 const ETAPAS = [
   {
     cor: "var(--amarelo)",
     titulo: "Escreva",
-    texto: `Você escreve ${TANTAS} resoluções suas para 2027, sem assinar. Vale disfarçar o estilo.`,
+    texto: `São três perguntas: ${RESOLUCOES_POR_PESSOA} resoluções, ${DESEJOS_POR_PESSOA} desejos e 1 palavra regente para 2027. Ninguém assina. Não tem tempo marcado, mas não demore!`,
   },
   {
     cor: "var(--rosa)",
-    titulo: "Adivinhe",
-    texto: `Tudo é misturado e você recebe ${TANTAS} resoluções de outras pessoas, nunca as suas. Para cada uma, aposte em quem escreveu.`,
+    titulo: "Vote",
+    texto: `As respostas aparecem uma a uma para todo mundo: primeiro as resoluções, depois os desejos e, por fim, as palavras. Você tem ${SEGUNDOS} segundos para tocar em quem acha que escreveu.`,
   },
   {
     cor: "var(--verde)",
     titulo: "Revelação",
-    texto: "As resoluções aparecem uma a uma para todo mundo, com a aposta de quem recebeu. Aí descobrimos de quem era.",
+    texto: `Quando todos votam, ou quando os ${SEGUNDOS} segundos acabam, aparece quem escreveu de verdade.`,
   },
 ];
 
@@ -51,8 +50,8 @@ export function ResolucoesRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "
         <h2>De quem é a resolução?</h2>
       </div>
       <p className="chamada">
-        Cada um escreve as suas promessas para 2027. Depois elas se misturam, e você tenta descobrir quem escreveu as
-        que caíram na sua mão.
+        Cada um escreve as suas resoluções, os seus desejos e a sua palavra para 2027. Depois, todo mundo tenta
+        descobrir quem escreveu o quê.
       </p>
 
       <h3>Como funciona</h3>
@@ -73,8 +72,9 @@ export function ResolucoesRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "
       <h3>Quem ganha</h3>
       <ul className="passos">
         <li>
-          Cada aposta certa vale <b>1 ponto</b>. Ganha quem acertar mais.
+          Cada voto certo vale <b>1 ponto</b>. Ganha quem acertar mais.
         </li>
+        <li>No que você mesmo escreveu, você não vota: é só disfarçar.</li>
         <li>Deu empate em primeiro lugar? Quem empatou divide os pontos da brincadeira.</li>
       </ul>
 

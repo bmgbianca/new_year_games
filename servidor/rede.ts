@@ -2,7 +2,7 @@ import type { Server as ServidorHttp } from "node:http";
 import { Server } from "socket.io";
 import type { Participante, Resposta } from "../compartilhado/tipos";
 import { carregar, salvar } from "./armazem";
-import { aplicar, esgotarTempo, visaoPublica, type EstadoFesta } from "./festa";
+import { aplicar, esgotarTempo, proximoPrazo, visaoPublica, type EstadoFesta } from "./festa";
 import { lerAcao } from "./ler-acao";
 import { sortear } from "./quiz/partida";
 import type { Pergunta } from "./quiz/perguntas";
@@ -22,6 +22,8 @@ export function ligarRede(
     perguntas?: () => Pergunta[];
     /** Quanto tempo cada pergunta do quiz fica aberta (o padrão são 30 segundos). */
     tempoDoQuizMs?: number;
+    /** Quanto tempo cada votação das resoluções fica aberta (o padrão são 15 segundos). */
+    tempoDeVotoMs?: number;
   },
 ): { fechar(): Promise<void> } {
   const io = new Server(http, { maxHttpBufferSize: 10_000 });
@@ -45,13 +47,13 @@ export function ligarRede(
     }
   }
 
-  /** O despertador da pergunta aberta: toca quando o tempo dela acaba. */
+  /** O despertador da pergunta (ou da votação) aberta: toca quando o tempo dela acaba. */
   let despertador: ReturnType<typeof setTimeout> | undefined;
   function agendar(): void {
     clearTimeout(despertador);
     despertador = undefined;
-    const prazo = estado.quiz?.etapa === "pergunta" ? estado.quiz.prazo : null;
-    if (prazo === null || prazo === undefined) return;
+    const prazo = proximoPrazo(estado);
+    if (prazo === null) return;
     despertador = setTimeout(() => trocar(esgotarTempo(estado, Date.now())), Math.max(0, prazo - Date.now()));
   }
 
@@ -69,7 +71,7 @@ export function ligarRede(
     }
     agendar();
   }
-  // Uma partida retomada do disco pode ter uma pergunta aberta, até com o tempo já vencido.
+  // Uma partida retomada do disco pode ter uma pergunta (ou uma votação) aberta, até com o tempo já vencido.
   agendar();
 
   io.on("connection", (socket) => {
@@ -99,6 +101,7 @@ export function ligarRede(
         sorteadas,
         agora: Date.now(),
         tempoMs: o.tempoDoQuizMs,
+        tempoDeVotoMs: o.tempoDeVotoMs,
       });
       if (!resultado.ok) return devolver({ ok: false, motivo: resultado.motivo });
       trocar(resultado.estado);

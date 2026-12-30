@@ -65,8 +65,6 @@ test("com a brincadeira das resoluções aberta, todos vão para a tela dela", (
     escreveram: [],
     minhas: null,
     jogadores: [],
-    recebidas: [],
-    palpitaram: [],
     naMesa: null,
     placar: [],
     vencedores: null,

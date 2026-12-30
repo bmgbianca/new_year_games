@@ -37,33 +37,37 @@ test("validar resposta do quiz: de quem é e se vale", () => {
 });
 
 test("resoluções: ações sem dados", () => {
-  for (const tipo of ["resolucoesComecar", "resolucoesDistribuir", "resolucoesRevelar", "resolucoesAvancar", "resolucoesEncerrar"]) {
-    expect(lerAcao({ tipo, sobra: 1 })).toEqual({ tipo });
+  for (const tipo of ["resolucoesComecar", "resolucoesLiberar", "resolucoesAvancar", "resolucoesEncerrar"]) {
+    expect(lerAcao({ tipo })).toEqual({ tipo });
   }
+  // As ações da versão antiga não existem mais.
+  for (const tipo of ["resolucoesDistribuir", "resolucoesRevelar"]) expect(lerAcao({ tipo })).toBeNull();
+  expect(lerAcao({ tipo: "resolucoesPalpitar", palpites: {} })).toBeNull();
 });
 
-test("resoluções: escrever leva uma lista curta de textos", () => {
-  expect(lerAcao({ tipo: "resolucoesEscrever", textos: ["a", "b", "c"] })).toEqual({
+test("resoluções: escrever leva as resoluções, os desejos e a palavra", () => {
+  const certo = { tipo: "resolucoesEscrever", resolucoes: ["a", " b ", "c"], desejos: ["d", "e", "f"], palavra: " paz " };
+  expect(lerAcao(certo)).toEqual({
     tipo: "resolucoesEscrever",
-    textos: ["a", "b", "c"],
+    resolucoes: ["a", "b", "c"],
+    desejos: ["d", "e", "f"],
+    palavra: "paz",
   });
+  expect(lerAcao({ ...certo, extra: 1 })).toEqual(lerAcao(certo));
   expect(lerAcao({ tipo: "resolucoesEscrever" })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesEscrever", textos: "abc" })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesEscrever", textos: ["a", 2, "c"] })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesEscrever", textos: Array(11).fill("a") })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesEscrever", textos: ["a", "b", "x".repeat(500)] })).toBeNull();
+  expect(lerAcao({ ...certo, resolucoes: "abc" })).toBeNull();
+  expect(lerAcao({ ...certo, desejos: ["a", 2, "c"] })).toBeNull();
+  expect(lerAcao({ ...certo, desejos: Array(11).fill("a") })).toBeNull();
+  expect(lerAcao({ ...certo, resolucoes: ["a", "b", "x".repeat(500)] })).toBeNull();
+  expect(lerAcao({ ...certo, palavra: 3 })).toBeNull();
+  expect(lerAcao({ ...certo, palavra: "x".repeat(200) })).toBeNull();
+  expect(lerAcao({ ...certo, palavra: undefined })).toBeNull();
 });
 
-test("resoluções: palpitar leva um palpite (id de pessoa) por número de carta", () => {
-  expect(lerAcao({ tipo: "resolucoesPalpitar", palpites: { 0: "beto", 12: "caio" } })).toEqual({
-    tipo: "resolucoesPalpitar",
-    palpites: { "0": "beto", "12": "caio" },
-  });
-  expect(lerAcao({ tipo: "resolucoesPalpitar", palpites: {} })).toEqual({ tipo: "resolucoesPalpitar", palpites: {} });
-  expect(lerAcao({ tipo: "resolucoesPalpitar" })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesPalpitar", palpites: ["beto"] })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesPalpitar", palpites: { abc: "beto" } })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesPalpitar", palpites: { 0: 3 } })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesPalpitar", palpites: { 0: "" } })).toBeNull();
-  expect(lerAcao({ tipo: "resolucoesPalpitar", palpites: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [i, "beto"])) })).toBeNull();
+test("resoluções: votar leva em quem (id de pessoa)", () => {
+  expect(lerAcao({ tipo: "resolucoesVotar", em: "beto" })).toEqual({ tipo: "resolucoesVotar", em: "beto" });
+  expect(lerAcao({ tipo: "resolucoesVotar" })).toBeNull();
+  expect(lerAcao({ tipo: "resolucoesVotar", em: "" })).toBeNull();
+  expect(lerAcao({ tipo: "resolucoesVotar", em: 3 })).toBeNull();
+  expect(lerAcao({ tipo: "resolucoesVotar", em: "x".repeat(65) })).toBeNull();
 });

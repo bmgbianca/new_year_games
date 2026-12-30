@@ -14,14 +14,17 @@ import {
   type EstadoQuiz,
 } from "./quiz/partida";
 import type { Pergunta } from "./quiz/perguntas";
+import { TEMPO_POR_VOTACAO_MS } from "../compartilhado/resolucoes";
 import {
   avancar as avancarResolucoes,
-  distribuir,
+  comPrazo as comPrazoDeVoto,
   escrever,
+  liberar,
   novoJogo,
-  palpitar,
-  revelarSemEsperar,
+  revelar as revelarCarta,
+  tempoEsgotado as votacaoEsgotada,
   visaoDasResolucoes,
+  votar,
   type EstadoResolucoes,
 } from "./resolucoes/jogo";
 
@@ -78,11 +81,19 @@ export function aplicar(
     agora?: number;
     /** Quanto tempo cada pergunta do quiz fica aberta. */
     tempoMs?: number;
-    /** O sorteio de quem chama (para distribuir as resoluções). */
+    /** Quanto tempo cada votação das resoluções fica aberta. */
+    tempoDeVotoMs?: number;
+    /** O sorteio de quem chama (para a ordem das cartas das resoluções). */
     aleatorio?: () => number;
   } = {},
 ): Resultado {
-  const { sorteadas = [], agora = Date.now(), tempoMs = TEMPO_POR_PERGUNTA_MS, aleatorio = Math.random } = extras;
+  const {
+    sorteadas = [],
+    agora = Date.now(),
+    tempoMs = TEMPO_POR_PERGUNTA_MS,
+    tempoDeVotoMs = TEMPO_POR_VOTACAO_MS,
+    aleatorio = Math.random,
+  } = extras;
   const eu = pessoaDaSessao(estado, sessao);
   const meu = eu === null ? null : estado.lugares[eu];
   // Com o hub aberto, quem já está pronta não mexe mais no avatar nem sai.
@@ -183,22 +194,25 @@ export function aplicar(
     }
 
     case "resolucoesEscrever":
-    case "resolucoesPalpitar": {
+    case "resolucoesVotar": {
       if (meu === null) return falha("sem-lugar");
       if (!meu.pronta) return falha("avatar-incompleto");
       if (estado.resolucoes === null) return falha("resolucoes-fechadas");
-      const etapa = acao.tipo === "resolucoesEscrever" ? "escrever" : "adivinhar";
+      const etapa = acao.tipo === "resolucoesEscrever" ? "escrever" : "votar";
       if (estado.resolucoes.etapa !== etapa) return falha("resolucoes-fechadas");
-      const jogo =
-        acao.tipo === "resolucoesEscrever"
-          ? escrever(estado.resolucoes, eu as string, acao.textos)
-          : palpitar(estado.resolucoes, eu as string, acao.palpites);
+      if (acao.tipo === "resolucoesEscrever") {
+        const { resolucoes, desejos, palavra } = acao;
+        const jogo = escrever(estado.resolucoes, eu as string, { resolucoes, desejos, palavra });
+        return jogo === null ? falha("acao-invalida") : certo({ ...estado, resolucoes: jogo });
+      }
+      // O voto que chega depois do tempo não entra: o relógio do servidor já vai revelar a carta.
+      if (votacaoEsgotada(estado.resolucoes, agora)) return falha("resolucoes-fechadas");
+      const jogo = votar(estado.resolucoes, eu as string, acao.em);
       return jogo === null ? falha("acao-invalida") : certo({ ...estado, resolucoes: jogo });
     }
 
     case "resolucoesComecar":
-    case "resolucoesDistribuir":
-    case "resolucoesRevelar":
+    case "resolucoesLiberar":
     case "resolucoesAvancar":
     case "resolucoesEncerrar": {
       if (meu === null) return falha("sem-lugar");
@@ -213,21 +227,39 @@ export function aplicar(
       const jogo = estado.resolucoes;
       if (jogo === null) return falha("resolucoes-fechadas");
       if (acao.tipo === "resolucoesEncerrar") return certo({ ...estado, resolucoes: null });
-      if (acao.tipo === "resolucoesDistribuir") {
+      if (acao.tipo === "resolucoesLiberar") {
         if (jogo.etapa !== "escrever") return falha("resolucoes-fechadas");
-        const distribuido = distribuir(jogo, aleatorio);
-        return distribuido === null ? falha("faltam-autores") : certo({ ...estado, resolucoes: distribuido });
+        const liberado = liberar(jogo, aleatorio);
+        if (liberado === null) return falha("faltam-autores");
+        return certo({ ...estado, resolucoes: comPrazoDeVoto(liberado, agora, tempoDeVotoMs) });
       }
-      const seguinte = acao.tipo === "resolucoesRevelar" ? revelarSemEsperar(jogo) : avancarResolucoes(jogo);
-      return seguinte === null ? falha("resolucoes-fechadas") : certo({ ...estado, resolucoes: seguinte });
+      const seguinte = avancarResolucoes(jogo);
+      if (seguinte === null) return falha("resolucoes-fechadas");
+      // A carta seguinte abre com o tempo cheio.
+      return certo({ ...estado, resolucoes: comPrazoDeVoto(seguinte, agora, tempoDeVotoMs) });
     }
   }
 }
 
-/** Chamado pelo relógio do servidor: se o tempo da pergunta aberta acabou, a resposta aparece. */
+/**
+ * Chamado pelo relógio do servidor: se o tempo da pergunta aberta (ou da votação aberta) acabou,
+ * a resposta (ou quem escreveu) aparece.
+ */
 export function esgotarTempo(estado: EstadoFesta, agora: number): EstadoFesta {
-  if (estado.quiz === null || !tempoEsgotado(estado.quiz, agora)) return estado;
-  return { ...estado, quiz: revelar(estado.quiz) ?? estado.quiz };
+  if (estado.quiz !== null && tempoEsgotado(estado.quiz, agora)) {
+    return { ...estado, quiz: revelar(estado.quiz) ?? estado.quiz };
+  }
+  if (estado.resolucoes !== null && votacaoEsgotada(estado.resolucoes, agora)) {
+    return { ...estado, resolucoes: revelarCarta(estado.resolucoes) ?? estado.resolucoes };
+  }
+  return estado;
+}
+
+/** O instante (ms) em que o relógio do servidor tem de agir, ou null se nada está contando tempo. */
+export function proximoPrazo(estado: EstadoFesta): number | null {
+  if (estado.quiz?.etapa === "pergunta" && estado.quiz.prazo !== null) return estado.quiz.prazo;
+  if (estado.resolucoes?.etapa === "votar" && estado.resolucoes.prazo !== null) return estado.resolucoes.prazo;
+  return null;
 }
 
 export function visaoPublica(
@@ -242,7 +274,7 @@ export function visaoPublica(
     fase: estado.fase,
     voce,
     quiz: estado.quiz === null ? null : visaoDoQuiz(estado.quiz, voce, agora),
-    resolucoes: estado.resolucoes === null ? null : visaoDasResolucoes(estado.resolucoes, voce),
+    resolucoes: estado.resolucoes === null ? null : visaoDasResolucoes(estado.resolucoes, voce, agora),
     pessoas: participantes.map((p) => {
       const lugar = estado.lugares[p.id];
       return {

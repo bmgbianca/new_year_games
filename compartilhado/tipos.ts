@@ -35,13 +35,12 @@ export type Acao =
   | { tipo: "quizEncerrar" }
   /** Quem conduz conta como certa (ou volta atrás) uma resposta digitada que o app recusou. */
   | { tipo: "quizValidar"; pessoa: string; vale: boolean }
-  /** "De quem é a resolução?". Começar, distribuir, revelar, avançar e encerrar são de quem conduz. */
+  /** "De quem é a resolução?". Começar, liberar a votação, avançar e encerrar são de quem conduz. */
   | { tipo: "resolucoesComecar" }
-  | { tipo: "resolucoesEscrever"; textos: string[] }
-  | { tipo: "resolucoesDistribuir" }
-  /** Um palpite (id de pessoa) para cada resolução recebida (número da carta). */
-  | { tipo: "resolucoesPalpitar"; palpites: Record<string, string> }
-  | { tipo: "resolucoesRevelar" }
+  | { tipo: "resolucoesEscrever"; resolucoes: string[]; desejos: string[]; palavra: string }
+  | { tipo: "resolucoesLiberar" }
+  /** O voto na carta da mesa: quem a pessoa acha que escreveu (id). */
+  | { tipo: "resolucoesVotar"; em: string }
   | { tipo: "resolucoesAvancar" }
   | { tipo: "resolucoesEncerrar" };
 
@@ -60,7 +59,7 @@ export type Motivo =
   | "quiz-fechado"
   /** A brincadeira das resoluções não está aberta, ou não está na etapa que a ação pede. */
   | "resolucoes-fechadas"
-  /** Menos de duas pessoas escreveram: não há como distribuir. */
+  /** Menos de duas pessoas escreveram: não há em quem votar. */
   | "faltam-autores"
   /** Só o celular produz este: a ação nem chegou ao servidor. */
   | "sem-conexao";

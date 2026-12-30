@@ -1,16 +1,23 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  DESEJOS_POR_PESSOA,
   MINIMO_DE_AUTORES,
   RESOLUCOES_POR_PESSOA,
+  TAMANHO_DA_PALAVRA,
   TAMANHO_DA_RESOLUCAO,
+  TEMPO_POR_VOTACAO_MS,
+  type CartaNaMesa,
+  type Escritas,
   type ResolucoesPublico,
+  type TipoDeCarta,
 } from "../../compartilhado/resolucoes";
 import type { EstadoPublico, PessoaPublica } from "../../compartilhado/tipos";
 import { Avatar } from "../pecas/Avatar";
+import { Cronometro, useResta } from "../pecas/Cronometro";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
 import { Placar } from "../pecas/Placar";
-import { comArtigo, comArtigoNoInicio, juntar } from "../textos";
+import { comArtigo, comArtigoNoInicio, emFulano, juntar } from "../textos";
 import { euNaFesta, type PropsDeTela } from "./tipos";
 
 interface Pedaco {
@@ -23,48 +30,146 @@ interface Pedaco {
 const pessoaDe = (estado: EstadoPublico, id: string | null): PessoaPublica | undefined =>
   estado.pessoas.find((p) => p.id === id);
 
-const EXEMPLOS = ["Ex.: aprender a surfar", "Ex.: ligar mais para a família", "Ex.: guardar dinheiro para viajar"];
+/** As pessoas de uma lista de ids, na ordem dada, sem quem não existe mais. */
+const pessoasDe = (estado: EstadoPublico, ids: string[]): PessoaPublica[] =>
+  ids.flatMap((id) => {
+    const p = pessoaDe(estado, id);
+    return p === undefined ? [] : [p];
+  });
 
-/** Primeira etapa: cada um escreve as suas resoluções, sem assinar. */
+/** As três perguntas, uma por tela. */
+const PERGUNTAS = [
+  {
+    titulo: `Escreva ${RESOLUCOES_POR_PESSOA} resoluções para 2027`,
+    dica: "O que você se propõe a fazer ou melhorar.",
+    exemplos: ["Ex.: aprender a surfar", "Ex.: ligar mais para a família", "Ex.: dormir mais cedo"],
+  },
+  {
+    titulo: `Escreva ${DESEJOS_POR_PESSOA} coisas que você deseja para 2027`,
+    dica: "Pode ser algo mais abstrato, como “amor”, ou mais concreto, como “fazer 3 viagens”.",
+    exemplos: ["Ex.: amor", "Ex.: fazer 3 viagens", "Ex.: viajar"],
+  },
+  {
+    titulo: "Escreva uma palavra que você quer que seja a regente do seu ano de 2027",
+    dica: "Uma palavra só, sem espaços.",
+    exemplos: ["Ex.: coragem"],
+  },
+] as const;
+
+const EM_BRANCO: Escritas = {
+  resolucoes: Array<string>(RESOLUCOES_POR_PESSOA).fill(""),
+  desejos: Array<string>(DESEJOS_POR_PESSOA).fill(""),
+  palavra: "",
+};
+
+/** As linhas numeradas de uma pergunta de várias respostas. */
+function Linhas({
+  textos,
+  exemplos,
+  rotulo,
+  aoMudar,
+}: {
+  textos: string[];
+  exemplos: readonly string[];
+  rotulo: string;
+  aoMudar(indice: number, texto: string): void;
+}) {
+  return (
+    <div className="linhas">
+      {textos.map((t, i) => (
+        <label key={i}>
+          <span className="num" aria-hidden="true">
+            {i + 1}
+          </span>
+          <textarea
+            className="campo"
+            value={t}
+            rows={2}
+            maxLength={TAMANHO_DA_RESOLUCAO}
+            placeholder={exemplos[i % exemplos.length]}
+            aria-label={`${rotulo} ${i + 1}`}
+            onChange={(e) => aoMudar(i, e.target.value)}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Primeira etapa: cada um responde às três perguntas, sem assinar. */
 function Escrever({ estado, jogo, eu, agir }: Pedaco) {
-  const [textos, setTextos] = useState<string[]>(() => jogo.minhas ?? Array<string>(RESOLUCOES_POR_PESSOA).fill(""));
+  const [rascunho, setRascunho] = useState<Escritas>(() => jogo.minhas ?? EM_BRANCO);
+  const [passo, setPasso] = useState(0);
   const [trocando, setTrocando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const entregue = jogo.minhas !== null && !trocando;
   const prontas = estado.pessoas.filter((p) => p.pronta);
   const faltam = prontas.filter((p) => !jogo.escreveram.includes(p.id));
-  const completo = textos.every((t) => t.trim() !== "");
   const quemConduz = estado.pessoas.find((p) => p.conduz);
+  const pergunta = PERGUNTAS[passo] ?? PERGUNTAS[0];
+  const completo = [
+    rascunho.resolucoes.every((t) => t.trim() !== ""),
+    rascunho.desejos.every((t) => t.trim() !== ""),
+    rascunho.palavra !== "",
+  ];
 
-  async function entregar(evento: FormEvent): Promise<void> {
+  // Cada pergunta começa do alto da página.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [passo, entregue]);
+
+  async function seguir(evento: FormEvent): Promise<void> {
     evento.preventDefault();
-    if (!completo) return;
-    const resposta = await agir({ tipo: "resolucoesEscrever", textos: textos.map((t) => t.trim()) });
-    if (resposta.ok) setTrocando(false);
+    if (entregue || !completo[passo]) return;
+    if (passo < PERGUNTAS.length - 1) {
+      setPasso(passo + 1);
+      return;
+    }
+    const resposta = await agir({
+      tipo: "resolucoesEscrever",
+      resolucoes: rascunho.resolucoes.map((t) => t.trim()),
+      desejos: rascunho.desejos.map((t) => t.trim()),
+      palavra: rascunho.palavra,
+    });
+    if (resposta.ok) {
+      setTrocando(false);
+      setPasso(0);
+    }
   }
 
-  function distribuir(): void {
+  function liberar(): void {
     if (faltam.length > 0) setConfirmando(true);
-    else void agir({ tipo: "resolucoesDistribuir" });
+    else void agir({ tipo: "resolucoesLiberar" });
   }
 
   return (
-    <form className="miolo" onSubmit={(e) => void entregar(e)}>
-      <h2 className="enunciado">Escreva {RESOLUCOES_POR_PESSOA} resoluções para 2027</h2>
-      <p className="dica">Ninguém vai ver o seu nome junto delas. Disfarce o estilo para não te descobrirem!</p>
+    <form className="miolo" onSubmit={(e) => void seguir(e)}>
+      <span className="andamento">{entregue ? "Tudo entregue" : `Pergunta ${passo + 1} de ${PERGUNTAS.length}`}</span>
 
       {entregue ? (
         <>
+          <h2 className="enunciado">O que você escreveu</h2>
+          <p className="dica">Ninguém vê o seu nome junto. Dá para trocar até a votação começar.</p>
+          <h3 className="grupo">Resoluções</h3>
           <ol className="papeis">
-            {(jogo.minhas ?? []).map((t, i) => (
+            {(jogo.minhas?.resolucoes ?? []).map((t, i) => (
               <li key={i}>{t}</li>
             ))}
           </ol>
+          <h3 className="grupo">Desejos</h3>
+          <ol className="papeis">
+            {(jogo.minhas?.desejos ?? []).map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ol>
+          <h3 className="grupo">Palavra regente</h3>
+          <p className="papel">{jogo.minhas?.palavra}</p>
           <button
             type="button"
             className="link"
             onClick={() => {
-              setTextos(jogo.minhas ?? textos);
+              setRascunho(jogo.minhas ?? rascunho);
+              setPasso(0);
               setTrocando(true);
             }}
           >
@@ -72,27 +177,54 @@ function Escrever({ estado, jogo, eu, agir }: Pedaco) {
           </button>
         </>
       ) : (
-        <div className="linhas">
-          {textos.map((t, i) => (
-            <label key={i}>
-              <span className="num" aria-hidden="true">
-                {i + 1}
-              </span>
-              <textarea
-                className="campo"
-                value={t}
-                rows={2}
-                maxLength={TAMANHO_DA_RESOLUCAO}
-                placeholder={EXEMPLOS[i % EXEMPLOS.length]}
-                aria-label={`Resolução ${i + 1}`}
-                onChange={(e) => {
-                  const novo = e.target.value;
-                  setTextos((antes) => antes.map((antigo, j) => (j === i ? novo : antigo)));
-                }}
-              />
-            </label>
-          ))}
-        </div>
+        <>
+          <h2 className="enunciado">{pergunta.titulo}</h2>
+          <p className="dica">{pergunta.dica}</p>
+          {passo === 0 && (
+            <Linhas
+              textos={rascunho.resolucoes}
+              exemplos={pergunta.exemplos}
+              rotulo="Resolução"
+              aoMudar={(i, novo) =>
+                setRascunho((antes) => ({ ...antes, resolucoes: antes.resolucoes.map((t, j) => (j === i ? novo : t)) }))
+              }
+            />
+          )}
+          {passo === 1 && (
+            <Linhas
+              textos={rascunho.desejos}
+              exemplos={pergunta.exemplos}
+              rotulo="Desejo"
+              aoMudar={(i, novo) =>
+                setRascunho((antes) => ({ ...antes, desejos: antes.desejos.map((t, j) => (j === i ? novo : t)) }))
+              }
+            />
+          )}
+          {passo === 2 && (
+            <input
+              className="campo palavra"
+              value={rascunho.palavra}
+              maxLength={TAMANHO_DA_PALAVRA}
+              placeholder={pergunta.exemplos[0]}
+              aria-label="Palavra regente"
+              autoCapitalize="none"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="done"
+              onChange={(e) => {
+                // Uma palavra só: os espaços nem entram.
+                const semEspacos = e.target.value.replace(/\s+/g, "");
+                setRascunho((antes) => ({ ...antes, palavra: semEspacos }));
+              }}
+            />
+          )}
+          {passo > 0 && (
+            <button type="button" className="link" onClick={() => setPasso(passo - 1)}>
+              Voltar à pergunta anterior
+            </button>
+          )}
+        </>
       )}
 
       <div className="empurra">
@@ -100,22 +232,22 @@ function Escrever({ estado, jogo, eu, agir }: Pedaco) {
           {jogo.escreveram.length} de {prontas.length} já {jogo.escreveram.length === 1 ? "entregou" : "entregaram"}
         </p>
         {!entregue ? (
-          <button type="submit" className="botao" disabled={!completo}>
-            Entregar
+          <button type="submit" className="botao" disabled={!completo[passo]}>
+            {passo < PERGUNTAS.length - 1 ? "Continuar" : "Entregar"}
           </button>
         ) : eu.conduz ? (
-          <button type="button" className="botao" disabled={jogo.escreveram.length < MINIMO_DE_AUTORES} onClick={distribuir}>
-            Distribuir as resoluções
+          <button type="button" className="botao" disabled={jogo.escreveram.length < MINIMO_DE_AUTORES} onClick={liberar}>
+            Liberar a votação
           </button>
         ) : (
           <p className="espera">
-            Entregue! Esperando {quemConduz ? comArtigo(quemConduz) : "quem conduz"} distribuir as resoluções
+            Entregue! Esperando {quemConduz ? comArtigo(quemConduz) : "quem conduz"} liberar a votação
           </p>
         )}
       </div>
 
-      <Folha aberta={confirmando} aoFechar={() => setConfirmando(false)} rotulo="Distribuir as resoluções">
-        <h3>Distribuir sem esperar?</h3>
+      <Folha aberta={confirmando} aoFechar={() => setConfirmando(false)} rotulo="Liberar a votação">
+        <h3>Liberar sem esperar?</h3>
         <p>
           {faltam.length === 1 ? "Ainda falta" : "Ainda faltam"} {juntar(faltam.map(comArtigo))}. Quem não entregou fica
           de fora desta brincadeira.
@@ -126,10 +258,10 @@ function Escrever({ estado, jogo, eu, agir }: Pedaco) {
             className="botao"
             onClick={() => {
               setConfirmando(false);
-              void agir({ tipo: "resolucoesDistribuir" });
+              void agir({ tipo: "resolucoesLiberar" });
             }}
           >
-            Distribuir assim mesmo
+            Liberar assim mesmo
           </button>
           <button type="button" className="botao-leve largo" onClick={() => setConfirmando(false)}>
             Esperar mais um pouco
@@ -140,206 +272,193 @@ function Escrever({ estado, jogo, eu, agir }: Pedaco) {
   );
 }
 
-/** Segunda etapa: para cada resolução recebida, apostar em quem escreveu. */
-function Adivinhar({ estado, jogo, eu, agir }: Pedaco) {
-  const [apostas, setApostas] = useState<Record<number, string>>(() =>
-    Object.fromEntries(jogo.recebidas.flatMap((r) => (r.palpite === null ? [] : [[r.id, r.palpite]]))),
-  );
-  const [trocando, setTrocando] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
-  const jogando = jogo.jogadores.includes(eu.id);
-  const entregue = jogo.palpitaram.includes(eu.id) && !trocando;
-  const outros = jogo.jogadores.flatMap((id) => {
-    const p = pessoaDe(estado, id);
-    return p === undefined || p.id === eu.id ? [] : [p];
-  });
-  const faltam = jogo.jogadores.filter((id) => !jogo.palpitaram.includes(id)).map((id) => pessoaDe(estado, id));
-  const completo = jogo.recebidas.every((r) => apostas[r.id] !== undefined);
-  const quemConduz = estado.pessoas.find((p) => p.conduz);
+const ROTULO: Record<TipoDeCarta, string> = { resolucao: "Resolução", desejo: "Desejo", palavra: "Palavra regente" };
 
-  async function entregar(evento: FormEvent): Promise<void> {
-    evento.preventDefault();
-    if (!completo) return;
-    const resposta = await agir({ tipo: "resolucoesPalpitar", palpites: apostas });
-    if (resposta.ok) setTrocando(false);
+/** A carta da mesa: o que é, em que número estamos e a frase. */
+function Carta({ mesa }: { mesa: CartaNaMesa }) {
+  return (
+    <>
+      <span className={`andamento ${mesa.tipo}`}>
+        {ROTULO[mesa.tipo]} · {mesa.numero} de {mesa.total}
+      </span>
+      {/* Uma frase comprida vai em letra menor, para a votação caber na tela sem rolar. */}
+      <blockquote className={`papel grande ${mesa.tipo}${mesa.texto.length > 70 ? " longa" : ""}`}>{mesa.texto}</blockquote>
+    </>
+  );
+}
+
+/** A votação: todos veem a mesma carta e tocam em quem acham que escreveu, com o tempo correndo. */
+function Votar({ estado, jogo, eu, agir, mesa }: Pedaco & { mesa: CartaNaMesa }) {
+  const resta = useResta(mesa.restaMs);
+  const [toque, setToque] = useState<string | null>(null);
+  const escolhido = toque ?? mesa.meuVoto;
+  const jogando = jogo.jogadores.includes(eu.id);
+  const outros = pessoasDe(estado, jogo.jogadores).filter((p) => p.id !== eu.id);
+  const acabou = resta !== null && resta <= 0;
+  const votos = mesa.votaram.length;
+
+  async function votarEm(id: string): Promise<void> {
+    setToque(id);
+    const resposta = await agir({ tipo: "resolucoesVotar", em: id });
+    if (!resposta.ok) setToque(null);
   }
 
   return (
-    <form className="miolo" onSubmit={(e) => void entregar(e)}>
-      <h2 className="enunciado">De quem é cada resolução?</h2>
-      <p className="dica">
-        {jogando
-          ? "Estas caíram para você. Toque em quem você acha que escreveu cada uma."
-          : "Você não entregou resoluções, então fica de fora desta rodada. Já já começa a revelação."}
-      </p>
+    <div className="miolo">
+      <Carta mesa={mesa} />
+      {resta !== null && <Cronometro resta={resta} total={TEMPO_POR_VOTACAO_MS} alerta={5} />}
 
-      <ol className="recebidas">
-        {jogo.recebidas.map((r) => {
-          const escolhida = pessoaDe(estado, apostas[r.id] ?? null);
-          return (
-            <li key={r.id}>
-              <p className="papel">{r.texto}</p>
-              {entregue ? (
-                <p className="aposta-feita">
-                  Sua aposta: {escolhida && <Avatar amuleto={escolhida.amuleto} cor={escolhida.cor} />}
-                  <b>{escolhida?.nome}</b>
-                </p>
-              ) : (
-                <div className="suspeitos" role="group" aria-label="Quem escreveu?">
-                  {outros.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className="suspeito"
-                      aria-pressed={apostas[r.id] === p.id}
-                      onClick={() => setApostas((antes) => ({ ...antes, [r.id]: p.id }))}
-                    >
-                      <Avatar amuleto={p.amuleto} cor={p.cor} />
-                      <span>{p.nome}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-
-      {jogando && entregue && (
-        <button type="button" className="link" onClick={() => setTrocando(true)}>
-          Trocar apostas
-        </button>
+      {mesa.minha ? (
+        <>
+          <p className="segredo">Esta é sua. Disfarce!</p>
+          <p className="dica">Os outros estão votando em quem escreveu. Na sua, você não vota.</p>
+        </>
+      ) : !jogando ? (
+        <p className="dica">Você não entregou as suas respostas, então só assiste a esta brincadeira.</p>
+      ) : (
+        <>
+          <h3 className="quem-foi">{escolhido === null ? "Quem escreveu?" : "Voto anotado! Dá para trocar."}</h3>
+          <div className="suspeitos" role="group" aria-label="Quem escreveu?">
+            {outros.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="suspeito"
+                aria-pressed={escolhido === p.id}
+                disabled={acabou}
+                onClick={() => void votarEm(p.id)}
+              >
+                <Avatar amuleto={p.amuleto} cor={p.cor} />
+                <span>{p.nome}</span>
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
       <div className="empurra">
         <p className="contagem" role="status">
-          {jogo.palpitaram.length} de {jogo.jogadores.length} já {jogo.palpitaram.length === 1 ? "apostou" : "apostaram"}
+          {votos === 0 ? "Ninguém votou ainda" : votos === 1 ? "1 já votou" : `${votos} já votaram`}
         </p>
-        {jogando && !entregue ? (
-          <button type="submit" className="botao" disabled={!completo}>
-            Entregar apostas
-          </button>
-        ) : eu.conduz ? (
-          <button type="button" className="botao" onClick={() => setConfirmando(true)}>
-            Começar a revelação
-          </button>
-        ) : (
-          <p className="espera">
-            {jogando ? "Apostas entregues. " : ""}Esperando {quemConduz ? comArtigo(quemConduz) : "quem conduz"} começar a
-            revelação
-          </p>
-        )}
       </div>
-
-      <Folha aberta={confirmando} aoFechar={() => setConfirmando(false)} rotulo="Começar a revelação">
-        <h3>Começar sem esperar?</h3>
-        <p>
-          {faltam.length === 1 ? "Ainda falta" : "Ainda faltam"}{" "}
-          {juntar(faltam.flatMap((p) => (p === undefined ? [] : [comArtigo(p)])))} apostar. Quem não apostou fica sem
-          palpite e não pontua.
-        </p>
-        <div className="acoes">
-          <button
-            type="button"
-            className="botao"
-            onClick={() => {
-              setConfirmando(false);
-              void agir({ tipo: "resolucoesRevelar" });
-            }}
-          >
-            Começar assim mesmo
-          </button>
-          <button type="button" className="botao-leve largo" onClick={() => setConfirmando(false)}>
-            Esperar mais um pouco
-          </button>
-        </div>
-      </Folha>
-    </form>
+    </div>
   );
 }
 
-/** Uma pessoa numa linha da revelação: o rótulo em cima, o avatar e o nome. */
-function Quem({ rotulo, pessoa, vazio }: { rotulo: string; pessoa: PessoaPublica | undefined; vazio: string }) {
+/** O resultado de quem olha a tela, na carta revelada. */
+function MeuResultado({ estado, jogo, eu, mesa }: Omit<Pedaco, "agir"> & { mesa: CartaNaMesa }) {
+  const autores = mesa.autores ?? [];
+  const acertaram = mesa.acertaram ?? [];
+  if (mesa.minha) {
+    const podiam = jogo.jogadores.length - autores.length;
+    return (
+      <div className="resultado sua">
+        <svg className="selo" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7z" />
+        </svg>
+        <span className="dizeres">
+          <b>Era sua!</b>
+          <small>
+            {acertaram.length === 0
+              ? "Ninguém descobriu."
+              : acertaram.length === podiam
+                ? "Todo mundo descobriu."
+                : `${acertaram.length} de ${podiam} ${acertaram.length === 1 ? "descobriu" : "descobriram"}.`}
+          </small>
+        </span>
+      </div>
+    );
+  }
+  if (!jogo.jogadores.includes(eu.id)) return null;
+  const certo = acertaram.includes(eu.id);
+  const votado = pessoaDe(estado, mesa.meuVoto);
   return (
-    <span className="quem">
-      <small>{rotulo}</small>
-      {pessoa ? (
-        <>
-          <Avatar amuleto={pessoa.amuleto} cor={pessoa.cor} />
-          <b>{pessoa.nome}</b>
-        </>
-      ) : (
-        <>
-          <Avatar amuleto={null} cor={null} />
-          <b className="vazio">{vazio}</b>
-        </>
-      )}
-    </span>
+    <div className={certo ? "resultado acertou" : "resultado errou"}>
+      <svg className="selo" viewBox="0 0 24 24" aria-hidden="true">
+        <path d={certo ? "M5 12.5l4.5 4.5L19 7.5" : "M6.5 6.5l11 11M17.5 6.5l-11 11"} />
+      </svg>
+      <span className="dizeres">
+        <b>{certo ? "Você acertou!" : mesa.meuVoto === null ? "Você não votou!" : "Você errou!"}</b>
+        <small>
+          {certo ? "Mais 1 ponto." : votado ? `Você votou ${emFulano(votado)}.` : "O tempo acabou. Sem ponto nesta."}
+        </small>
+      </span>
+    </div>
   );
 }
 
-/** Terceira etapa: as resoluções uma a uma, para todos. Primeiro a aposta, depois quem escreveu. */
-function Revelar({ estado, jogo, eu, agir }: Pedaco) {
-  const mesa = jogo.naMesa;
-  if (mesa === null) return null;
-  const para = pessoaDe(estado, mesa.para);
-  const palpite = pessoaDe(estado, mesa.palpite);
-  const autor = pessoaDe(estado, mesa.autor);
+/** A carta revelada: quem escreveu, como foi para quem olha, os votos e o placar. */
+function Revelar({ estado, jogo, eu, agir, mesa }: Pedaco & { mesa: CartaNaMesa }) {
+  const autores = pessoasDe(estado, mesa.autores ?? []);
   const quemConduz = estado.pessoas.find((p) => p.conduz);
   const ultima = mesa.numero >= mesa.total;
+  const primeiro = autores[0];
+  // Os votos, agrupados por quem os recebeu: os mais votados primeiro.
+  const votados = pessoasDe(estado, [...new Set((mesa.votos ?? []).map((v) => v.em))])
+    .map((p) => ({
+      pessoa: p,
+      de: pessoasDe(estado, (mesa.votos ?? []).filter((v) => v.em === p.id).map((v) => v.pessoa)),
+    }))
+    .sort((a, b) => b.de.length - a.de.length);
 
   return (
     <div className="miolo">
-      <blockquote className="papel grande">{mesa.texto}</blockquote>
+      <Carta mesa={mesa} />
 
-      {mesa.minha && !mesa.aberta && <p className="segredo">Esta é sua. Disfarce!</p>}
-
-      <div className="aposta">
-        <Quem rotulo="Caiu para" pessoa={para} vazio="" />
-        <span className="seta" aria-hidden="true">
-          →
+      <div className="autoria" role="status">
+        <span className="rostos">
+          {autores.map((p) => (
+            <Avatar key={p.id} amuleto={p.amuleto} cor={p.cor} tamanho="grande" />
+          ))}
         </span>
-        <Quem rotulo="Apostou em" pessoa={palpite} vazio="ninguém" />
+        <p>
+          <small>Quem escreveu</small>
+          <b>
+            {primeiro === undefined
+              ? ""
+              : autores.length === 1
+                ? `Foi ${comArtigo(primeiro)}!`
+                : `Foram ${juntar(autores.map(comArtigo))}!`}
+          </b>
+        </p>
       </div>
 
-      {mesa.aberta ? (
-        <>
-          <div className="autoria" role="status">
-            {autor && <Avatar amuleto={autor.amuleto} cor={autor.cor} tamanho="grande" />}
-            <p>
-              <small>Quem escreveu</small>
-              <b>{autor ? `Foi ${comArtigo(autor)}!` : ""}</b>
-            </p>
-          </div>
-          <div className={mesa.acertou ? "resultado acertou" : "resultado errou"}>
-            <svg className="selo" viewBox="0 0 24 24" aria-hidden="true">
-              <path d={mesa.acertou ? "M5 12.5l4.5 4.5L19 7.5" : "M6.5 6.5l11 11M17.5 6.5l-11 11"} />
-            </svg>
-            <span className="dizeres">
-              <b>
-                {para ? comArtigoNoInicio(para) : ""}{" "}
-                {mesa.acertou ? "acertou!" : mesa.palpite === null ? "ficou sem palpite" : "errou!"}
-              </b>
-              <small>{mesa.acertou ? "Mais 1 ponto." : "Sem ponto nesta."}</small>
-            </span>
-          </div>
+      <MeuResultado estado={estado} jogo={jogo} eu={eu} mesa={mesa} />
 
-          <h3>Placar</h3>
-          <Placar estado={estado} placar={jogo.placar} />
-        </>
+      <h3>Os votos</h3>
+      {votados.length === 0 ? (
+        <p className="ninguem">Ninguém votou a tempo.</p>
       ) : (
-        <p className="suspense">Quem será que escreveu?</p>
+        <ul className="votos">
+          {votados.map(({ pessoa, de }) => (
+            <li key={pessoa.id} className={(mesa.autores ?? []).includes(pessoa.id) ? "certa" : undefined}>
+              <Avatar amuleto={pessoa.amuleto} cor={pessoa.cor} />
+              <span className="quem">
+                <b>{pessoa.nome}</b>
+                <small>
+                  {de.length === 1 ? "Votou" : "Votaram"}: {juntar(de.map((p) => p.nome))}
+                </small>
+              </span>
+              <span className="marca">
+                {de.length} {de.length === 1 ? "voto" : "votos"}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
+
+      <h3>Placar</h3>
+      <Placar estado={estado} placar={jogo.placar} />
 
       <div className="empurra">
         {eu.conduz ? (
           <button type="button" className="botao" onClick={() => void agir({ tipo: "resolucoesAvancar" })}>
-            {!mesa.aberta ? "Revelar quem escreveu" : ultima ? "Ver o resultado" : "Próxima resolução"}
+            {ultima ? "Ver o resultado" : "Próxima"}
           </button>
         ) : (
           <p className="espera" role="status">
             Esperando {quemConduz ? comArtigo(quemConduz) : "quem conduz"}{" "}
-            {!mesa.aberta ? "revelar quem escreveu" : ultima ? "mostrar o resultado" : "passar para a próxima"}
+            {ultima ? "mostrar o resultado" : "passar para a próxima"}
           </p>
         )}
       </div>
@@ -347,9 +466,9 @@ function Revelar({ estado, jogo, eu, agir }: Pedaco) {
   );
 }
 
-/** O resultado: quem acertou mais apostas. */
+/** O resultado: quem acertou mais votos. */
 function Fim({ estado, jogo, eu, agir }: Pedaco) {
-  const vencedores = (jogo.vencedores ?? []).map((id) => pessoaDe(estado, id)).filter((p) => p !== undefined);
+  const vencedores = pessoasDe(estado, jogo.vencedores ?? []);
   const quemConduz = estado.pessoas.find((p) => p.conduz);
   const primeiro = vencedores[0];
 
@@ -363,7 +482,7 @@ function Fim({ estado, jogo, eu, agir }: Pedaco) {
       </div>
       <p className="manchete" role="status">
         {primeiro === undefined
-          ? "Ninguém acertou nenhuma aposta."
+          ? "Ninguém acertou nenhum voto."
           : vencedores.length === 1
             ? `${comArtigoNoInicio(primeiro)} ganhou!`
             : `Empate! ${juntar([comArtigoNoInicio(primeiro), ...vencedores.slice(1).map(comArtigo)])} dividem os pontos da brincadeira.`}
@@ -387,19 +506,15 @@ function Fim({ estado, jogo, eu, agir }: Pedaco) {
   );
 }
 
-const ETAPA_NO_ALTO: Record<string, string> = {
-  escrever: "Etapa 1 de 3 · escrever",
-  adivinhar: "Etapa 2 de 3 · adivinhar",
-};
-
 /** "De quem é a resolução?": todo mundo na mesma etapa ao mesmo tempo, cada um no seu celular. */
 export function Resolucoes({ estado, agir }: PropsDeTela) {
   const [encerrando, setEncerrando] = useState(false);
   const jogo = estado.resolucoes;
   const eu = euNaFesta(estado);
-  const passo = jogo === null ? "" : `${jogo.etapa}-${jogo.naMesa?.numero ?? 0}-${jogo.naMesa?.aberta ?? false}`;
+  const mesa = jogo?.naMesa ?? null;
+  const passo = jogo === null ? "" : `${jogo.etapa}-${mesa?.numero ?? 0}`;
 
-  // Cada etapa e cada resolução da revelação começam do alto da página.
+  // Cada etapa e cada carta começam do alto da página.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [passo]);
@@ -418,15 +533,9 @@ export function Resolucoes({ estado, agir }: PropsDeTela) {
         )}
       </div>
 
-      {jogo.etapa !== "fim" && (
-        <span className="andamento">
-          {jogo.naMesa ? `Resolução ${jogo.naMesa.numero} de ${jogo.naMesa.total}` : ETAPA_NO_ALTO[jogo.etapa]}
-        </span>
-      )}
-
       {jogo.etapa === "escrever" && <Escrever {...pedaco} />}
-      {jogo.etapa === "adivinhar" && <Adivinhar {...pedaco} />}
-      {jogo.etapa === "revelar" && <Revelar {...pedaco} />}
+      {jogo.etapa === "votar" && mesa !== null && <Votar key={mesa.numero} {...pedaco} mesa={mesa} />}
+      {jogo.etapa === "revelar" && mesa !== null && <Revelar {...pedaco} mesa={mesa} />}
       {jogo.etapa === "fim" && <Fim {...pedaco} />}
 
       <Folha aberta={encerrando} aoFechar={() => setEncerrando(false)} rotulo="Encerrar a brincadeira">

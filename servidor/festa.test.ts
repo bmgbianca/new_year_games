@@ -428,16 +428,35 @@ describe("resoluções", () => {
     ],
     comAnaEBeto,
   );
-  const tres = (quem: string): Acao => ({ tipo: "resolucoesEscrever", textos: [`${quem} 1`, `${quem} 2`, `${quem} 3`] });
+  const tudo = (quem: string): Acao => ({
+    tipo: "resolucoesEscrever",
+    resolucoes: [`${quem} resolve 1`, `${quem} resolve 2`, `${quem} resolve 3`],
+    desejos: [`${quem} deseja 1`, `${quem} deseja 2`, `${quem} deseja 3`],
+    palavra: `palavra-${quem}`,
+  });
+  const SESSAO: Record<string, string> = { ana: "s1", beto: "s2", caio: "s3" };
   const aberto = seguir([["s1", { tipo: "resolucoesComecar" }]], tresNoHub);
-  const escrito = seguir([["s1", tres("ana")], ["s2", tres("beto")], ["s3", tres("caio")]], aberto);
-  const distribuido = seguir([["s1", { tipo: "resolucoesDistribuir" }]], escrito);
-  const ver = (e: EstadoFesta, sessao: string) => visaoPublica(e, sessao, new Set(), P).resolucoes;
-  /** Os palpites de uma sessão: sempre na primeira pessoa possível. */
-  const palpites = (e: EstadoFesta, sessao: string): Acao => {
-    const v = ver(e, sessao);
-    const alvo = v?.jogadores.find((p) => p !== pessoaDaSessao(e, sessao)) as string;
-    return { tipo: "resolucoesPalpitar", palpites: Object.fromEntries((v?.recebidas ?? []).map((r) => [r.id, alvo])) };
+  const escrito = seguir([["s1", tudo("ana")], ["s2", tudo("beto")], ["s3", tudo("caio")]], aberto);
+  /** Liberada no instante 1000, com 15 s por votação. */
+  const liberadoEm = (agora: number): EstadoFesta => {
+    const r = aplicar(escrito, "s1", { tipo: "resolucoesLiberar" }, P, { agora });
+    if (!r.ok) throw new Error("a votação de teste não foi liberada");
+    return r.estado;
+  };
+  const liberado = liberadoEm(1_000);
+  const ver = (e: EstadoFesta, sessao: string, agora = 1_000) => visaoPublica(e, sessao, new Set(), P, agora).resolucoes;
+  /** Quem escreveu a carta da mesa (só as regras sabem). */
+  const autorDaMesa = (e: EstadoFesta): string => e.resolucoes?.cartas[e.resolucoes.vez]?.autores[0] as string;
+  /** Todos os que podem votam em quem escreveu. */
+  const todosAcertam = (e: EstadoFesta, agora = 2_000): EstadoFesta => {
+    const autor = autorDaMesa(e);
+    return ["ana", "beto", "caio"]
+      .filter((p) => p !== autor)
+      .reduce((atual, p) => {
+        const r = aplicar(atual, SESSAO[p] as string, { tipo: "resolucoesVotar", em: autor }, P, { agora });
+        if (!r.ok) throw new Error(`o voto de ${p} foi recusado: ${r.motivo}`);
+        return r.estado;
+      }, e);
   };
 
   test("a festa começa sem a brincadeira", () => {
@@ -461,61 +480,101 @@ describe("resoluções", () => {
     expect(motivo(aberto, "s1", { tipo: "resolucoesComecar" })).toBe("resolucoes-fechadas");
   });
 
-  test("cada pessoa pronta entrega as suas três; as outras só sabem que ela entregou", () => {
-    const e = seguir([["s2", tres("beto")]], aberto);
-    expect(ver(e, "s2")).toMatchObject({ escreveram: ["beto"], minhas: ["beto 1", "beto 2", "beto 3"] });
-    expect(JSON.stringify(ver(e, "s1"))).not.toContain("beto 1");
-    expect(motivo(aberto, "s2", { tipo: "resolucoesEscrever", textos: ["só uma"] })).toBe("acao-invalida");
-    expect(motivo(aberto, "s9", tres("x"))).toBe("sem-lugar");
-    expect(motivo(tresNoHub, "s2", tres("beto"))).toBe("resolucoes-fechadas");
+  test("cada pessoa pronta entrega resoluções, desejos e palavra; as outras só sabem que ela entregou", () => {
+    const e = seguir([["s2", tudo("beto")]], aberto);
+    expect(ver(e, "s2")).toMatchObject({ escreveram: ["beto"], minhas: { palavra: "palavra-beto" } });
+    expect(JSON.stringify(ver(e, "s1"))).not.toContain("beto resolve");
+    expect(motivo(aberto, "s2", { ...tudo("beto"), palavra: "duas palavras" } as Acao)).toBe("acao-invalida");
+    expect(motivo(aberto, "s9", tudo("x"))).toBe("sem-lugar");
+    expect(motivo(tresNoHub, "s2", tudo("beto"))).toBe("resolucoes-fechadas");
+    expect(motivo(liberado, "s2", tudo("beto"))).toBe("resolucoes-fechadas");
   });
 
-  test("só quem conduz distribui, e precisa de pelo menos duas pessoas", () => {
-    expect(motivo(escrito, "s2", { tipo: "resolucoesDistribuir" })).toBe("so-quem-conduz");
-    const sozinha = seguir([["s1", tres("ana")]], aberto);
-    expect(motivo(sozinha, "s1", { tipo: "resolucoesDistribuir" })).toBe("faltam-autores");
-    expect(ver(distribuido, "s2")?.etapa).toBe("adivinhar");
+  test("só quem conduz libera a votação, e precisa de pelo menos duas pessoas", () => {
+    expect(motivo(escrito, "s2", { tipo: "resolucoesLiberar" })).toBe("so-quem-conduz");
+    const sozinha = seguir([["s1", tudo("ana")]], aberto);
+    expect(motivo(sozinha, "s1", { tipo: "resolucoesLiberar" })).toBe("faltam-autores");
+    expect(motivo(liberado, "s1", { tipo: "resolucoesLiberar" })).toBe("resolucoes-fechadas");
   });
 
-  test("distribuídas, cada um recebe três de outras pessoas, sem saber de quem", () => {
-    for (const [sessao, nome] of [["s1", "ana"], ["s2", "beto"], ["s3", "caio"]] as const) {
-      const v = ver(distribuido, sessao);
-      expect(v?.recebidas).toHaveLength(3);
-      expect(v?.recebidas.every((r) => !r.texto.startsWith(nome))).toBe(true);
-      expect(JSON.stringify(v)).not.toContain("autor\":\"");
-    }
+  test("liberada, a primeira carta abre para todos com 15 segundos de votação", () => {
+    expect(ver(liberado, "s2")).toMatchObject({
+      etapa: "votar",
+      naMesa: { numero: 1, total: 21, tipo: "resolucao", restaMs: 15_000, votaram: [], autores: null },
+    });
+    expect(ver(liberado, "s2", 11_000)?.naMesa?.restaMs).toBe(5_000);
   });
 
-  test("quando todos apostam a revelação começa; quem conduz abre e passa as resoluções", () => {
-    const apostado = ["s1", "s2", "s3"].reduce((e, s) => seguir([[s, palpites(e, s)]], e), distribuido);
-    expect(ver(apostado, "s2")).toMatchObject({ etapa: "revelar", naMesa: { numero: 1, total: 9, aberta: false } });
-    expect(motivo(apostado, "s2", { tipo: "resolucoesAvancar" })).toBe("so-quem-conduz");
-    const aberta = seguir([["s1", { tipo: "resolucoesAvancar" }]], apostado);
-    expect(ver(aberta, "s2")?.naMesa).toMatchObject({ numero: 1, aberta: true });
-    expect(ver(aberta, "s2")?.naMesa?.autor).not.toBeNull();
-    const fim = seguir(
-      Array.from({ length: 17 }, (): Passo => ["s1", { tipo: "resolucoesAvancar" }]),
-      aberta,
-    );
-    expect(ver(fim, "s2")?.etapa).toBe("fim");
-    expect(ver(fim, "s2")?.placar).toHaveLength(3);
+  test("o voto de cada um é guardado; com o último voto, quem escreveu aparece", () => {
+    const autor = autorDaMesa(liberado);
+    const [a, b] = ["ana", "beto", "caio"].filter((p) => p !== autor) as [string, string];
+    const um = aplicar(liberado, SESSAO[a] as string, { tipo: "resolucoesVotar", em: autor }, P, { agora: 2_000 });
+    if (!um.ok) throw new Error("o voto foi recusado");
+    expect(ver(um.estado, SESSAO[a] as string)?.naMesa).toMatchObject({ votaram: [a], meuVoto: autor, autores: null });
+    expect(ver(um.estado, SESSAO[b] as string)?.naMesa).toMatchObject({ votaram: [a], meuVoto: null });
+    const dois = aplicar(um.estado, SESSAO[b] as string, { tipo: "resolucoesVotar", em: a }, P, { agora: 3_000 });
+    if (!dois.ok) throw new Error("o voto foi recusado");
+    expect(ver(dois.estado, "s1")).toMatchObject({ etapa: "revelar", naMesa: { autores: [autor], acertaram: [a], restaMs: null } });
   });
 
-  test("quem conduz pode começar a revelação sem esperar os palpites", () => {
-    expect(motivo(distribuido, "s2", { tipo: "resolucoesRevelar" })).toBe("so-quem-conduz");
-    expect(ver(seguir([["s1", { tipo: "resolucoesRevelar" }]], distribuido), "s2")?.etapa).toBe("revelar");
-    expect(motivo(aberto, "s1", { tipo: "resolucoesRevelar" })).toBe("resolucoes-fechadas");
+  test("voto fora das regras é recusado", () => {
+    const autor = autorDaMesa(liberado);
+    const outro = ["ana", "beto", "caio"].find((p) => p !== autor) as string;
+    /** Dentro do tempo da votação (o relógio de `motivo` é o de agora, muito depois do prazo). */
+    const noTempo = (sessao: string, em: string) => {
+      const r = aplicar(liberado, sessao, { tipo: "resolucoesVotar", em }, P, { agora: 2_000 });
+      return r.ok ? null : r.motivo;
+    };
+    expect(noTempo(SESSAO[autor] as string, outro)).toBe("acao-invalida");
+    expect(noTempo(SESSAO[outro] as string, outro)).toBe("acao-invalida");
+    expect(noTempo(SESSAO[outro] as string, "zeca")).toBe("acao-invalida");
+    expect(noTempo(SESSAO[outro] as string, autor)).toBeNull();
+    expect(noTempo("s9", autor)).toBe("sem-lugar");
+    expect(motivo(aberto, "s2", { tipo: "resolucoesVotar", em: "ana" })).toBe("resolucoes-fechadas");
+    expect(motivo(todosAcertam(liberado), "s2", { tipo: "resolucoesVotar", em: "ana" })).toBe("resolucoes-fechadas");
   });
 
-  test("palpite fora das regras é recusado", () => {
-    expect(motivo(distribuido, "s2", { tipo: "resolucoesPalpitar", palpites: {} })).toBe("acao-invalida");
-    expect(motivo(aberto, "s2", { tipo: "resolucoesPalpitar", palpites: {} })).toBe("resolucoes-fechadas");
+  test("depois dos 15 segundos o voto não entra mais, e o relógio do servidor revela a carta", () => {
+    const autor = autorDaMesa(liberado);
+    const outro = ["ana", "beto", "caio"].find((p) => p !== autor) as string;
+    const tarde = aplicar(liberado, SESSAO[outro] as string, { tipo: "resolucoesVotar", em: autor }, P, { agora: 16_000 });
+    expect(tarde).toMatchObject({ ok: false, motivo: "resolucoes-fechadas" });
+    expect(esgotarTempo(liberado, 15_999)).toBe(liberado);
+    const esgotado = esgotarTempo(liberado, 16_000);
+    expect(ver(esgotado, "s2")).toMatchObject({ etapa: "revelar", naMesa: { autores: [autor], acertaram: [], votaram: [] } });
+    expect(esgotarTempo(esgotado, 99_000)).toBe(esgotado);
+  });
+
+  test("dá para mudar o tempo de cada votação", () => {
+    const r = aplicar(escrito, "s1", { tipo: "resolucoesLiberar" }, P, { agora: 0, tempoDeVotoMs: 200 });
+    if (!r.ok) throw new Error("a votação de teste não foi liberada");
+    expect(ver(r.estado, "s2", 0)?.naMesa?.restaMs).toBe(200);
+  });
+
+  test("só quem conduz passa para a próxima carta, que abre com o tempo cheio; depois da última vem o resultado", () => {
+    const revelada = todosAcertam(liberado);
+    expect(motivo(liberado, "s1", { tipo: "resolucoesAvancar" })).toBe("resolucoes-fechadas");
+    expect(motivo(revelada, "s2", { tipo: "resolucoesAvancar" })).toBe("so-quem-conduz");
+    const segunda = aplicar(revelada, "s1", { tipo: "resolucoesAvancar" }, P, { agora: 50_000 });
+    if (!segunda.ok) throw new Error("não passou para a próxima");
+    expect(ver(segunda.estado, "s2", 50_000)).toMatchObject({ etapa: "votar", naMesa: { numero: 2, restaMs: 15_000, votaram: [] } });
+
+    let e = revelada;
+    for (let i = 1; i < 21; i++) e = todosAcertam(seguir([["s1", { tipo: "resolucoesAvancar" }]], e), Date.now());
+    const fim = seguir([["s1", { tipo: "resolucoesAvancar" }]], e);
+    expect(ver(fim, "s2")).toMatchObject({ etapa: "fim", naMesa: null });
+    expect(ver(fim, "s2")?.placar).toEqual([
+      { pessoa: "ana", pontos: 14 },
+      { pessoa: "beto", pontos: 14 },
+      { pessoa: "caio", pontos: 14 },
+    ]);
+    expect(ver(fim, "s2")?.vencedores).toEqual(["ana", "beto", "caio"]);
   });
 
   test("encerrar, ou voltar todos para a sala, acaba com a brincadeira", () => {
-    expect(motivo(distribuido, "s2", { tipo: "resolucoesEncerrar" })).toBe("so-quem-conduz");
-    expect(seguir([["s1", { tipo: "resolucoesEncerrar" }]], distribuido).resolucoes).toBeNull();
-    expect(seguir([["s1", { tipo: "fecharHub" }]], distribuido).resolucoes).toBeNull();
+    expect(motivo(liberado, "s2", { tipo: "resolucoesEncerrar" })).toBe("so-quem-conduz");
+    expect(seguir([["s1", { tipo: "resolucoesEncerrar" }]], liberado).resolucoes).toBeNull();
+    expect(seguir([["s1", { tipo: "fecharHub" }]], liberado).resolucoes).toBeNull();
     expect(motivo(tresNoHub, "s1", { tipo: "resolucoesEncerrar" })).toBe("resolucoes-fechadas");
   });
 });

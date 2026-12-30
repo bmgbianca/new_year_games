@@ -1,15 +1,17 @@
 import { describe, expect, test } from "vitest";
-import { RESOLUCOES_POR_PESSOA } from "../../compartilhado/resolucoes";
+import type { Escritas } from "../../compartilhado/resolucoes";
 import {
   avancar,
-  distribuir,
+  comPrazo,
   escrever,
+  escritasValidas,
   lerJogo,
+  liberar,
   novoJogo,
-  palpitar,
-  revelarSemEsperar,
-  textosValidos,
+  revelar,
+  tempoEsgotado,
   visaoDasResolucoes,
+  votar,
   type EstadoResolucoes,
 } from "./jogo";
 
@@ -22,245 +24,365 @@ function semente(n: number): () => number {
   };
 }
 
-const tres = (quem: string) => [`${quem} 1`, `${quem} 2`, `${quem} 3`];
+/** O que uma pessoa escreve: três resoluções, três desejos e uma palavra, todos com o nome dela. */
+const doQue = (quem: string): Escritas => ({
+  resolucoes: [`${quem} resolve 1`, `${quem} resolve 2`, `${quem} resolve 3`],
+  desejos: [`${quem} deseja 1`, `${quem} deseja 2`, `${quem} deseja 3`],
+  palavra: `palavra-${quem}`,
+});
 
-/** Todos escrevem as suas três resoluções. */
+/** Todos entregam o que escreveram. */
 function escritas(pessoas: string[]): EstadoResolucoes {
-  return pessoas.reduce((j, p) => escrever(j, p, tres(p)) as EstadoResolucoes, novoJogo());
-}
-
-/** Cada pessoa aposta: em quem escreveu de verdade (certo) ou em outra pessoa (errado). */
-function apostar(j: EstadoResolucoes, pessoa: string, certo: boolean): EstadoResolucoes {
-  const palpites: Record<string, string> = {};
-  j.cartas.forEach((c, id) => {
-    if (c.para !== pessoa) return;
-    const outros = Object.keys(j.escritas).filter((p) => p !== pessoa && p !== c.autor);
-    palpites[id] = certo ? c.autor : (outros[0] as string);
-  });
-  return palpitar(j, pessoa, palpites) as EstadoResolucoes;
+  return pessoas.reduce((j, p) => escrever(j, p, doQue(p)) as EstadoResolucoes, novoJogo());
 }
 
 const GENTE = ["ana", "beto", "caio", "duda"];
+const liberado = (pessoas: string[] = GENTE, n = 7): EstadoResolucoes =>
+  liberar(escritas(pessoas), semente(n)) as EstadoResolucoes;
+
+/** A carta que está na mesa. */
+const mesa = (j: EstadoResolucoes) => j.cartas[j.vez] as EstadoResolucoes["cartas"][number];
+
+/** Todos os que podem votam na carta da mesa: `certos` acertam, os demais erram. */
+function todosVotam(j: EstadoResolucoes, certos: string[]): EstadoResolucoes {
+  const carta = mesa(j);
+  const gente = Object.keys(j.escritas);
+  let atual = j;
+  for (const p of gente) {
+    if (carta.autores.includes(p)) continue;
+    // Com duas pessoas só, não há como errar: a única opção é quem escreveu.
+    const errado = gente.find((q) => q !== p && !carta.autores.includes(q)) ?? (carta.autores[0] as string);
+    atual = votar(atual, p, certos.includes(p) ? (carta.autores[0] as string) : errado) as EstadoResolucoes;
+  }
+  return atual;
+}
 
 describe("escrever", () => {
   test("o jogo começa na etapa de escrever, sem nada entregue", () => {
-    const v = visaoDasResolucoes(novoJogo(), "ana");
-    expect(v).toMatchObject({ etapa: "escrever", escreveram: [], minhas: null, jogadores: [], recebidas: [] });
+    const v = visaoDasResolucoes(novoJogo(), "ana", 0);
+    expect(v).toMatchObject({ etapa: "escrever", escreveram: [], minhas: null, jogadores: [], naMesa: null });
   });
 
-  test("são três resoluções, com texto e até 120 letras cada", () => {
-    expect(textosValidos(["  a  ", "b", "c"])).toEqual(["a", "b", "c"]);
-    expect(textosValidos(["a", "b"])).toBeNull();
-    expect(textosValidos(["a", "b", "c", "d"])).toBeNull();
-    expect(textosValidos(["a", "   ", "c"])).toBeNull();
-    expect(textosValidos(["a", "b", "x".repeat(121)])).toBeNull();
-    expect(textosValidos(["a", "b", 3])).toBeNull();
-    expect(textosValidos("abc")).toBeNull();
+  test("são três resoluções, três desejos e uma palavra, sem espaço sobrando", () => {
+    expect(
+      escritasValidas({ resolucoes: ["  a  ", "b", "c"], desejos: ["d", " e", "f "], palavra: "  coragem " }),
+    ).toEqual({ resolucoes: ["a", "b", "c"], desejos: ["d", "e", "f"], palavra: "coragem" });
   });
 
-  test("quem entrega vê as suas; os outros só sabem que ela entregou", () => {
-    const j = escrever(novoJogo(), "ana", tres("ana")) as EstadoResolucoes;
-    expect(visaoDasResolucoes(j, "ana")).toMatchObject({ escreveram: ["ana"], minhas: tres("ana") });
-    expect(visaoDasResolucoes(j, "beto")).toMatchObject({ escreveram: ["ana"], minhas: null });
-    expect(JSON.stringify(visaoDasResolucoes(j, "beto"))).not.toContain("ana 1");
+  test("resoluções e desejos: nem a mais, nem a menos, nem vazios, nem com mais de 120 letras", () => {
+    const base = doQue("ana");
+    expect(escritasValidas({ ...base, resolucoes: ["a", "b"] })).toBeNull();
+    expect(escritasValidas({ ...base, resolucoes: ["a", "b", "c", "d"] })).toBeNull();
+    expect(escritasValidas({ ...base, desejos: ["a", "   ", "c"] })).toBeNull();
+    expect(escritasValidas({ ...base, desejos: ["a", "b", "x".repeat(121)] })).toBeNull();
+    expect(escritasValidas({ ...base, desejos: ["a", "b", "x".repeat(120)] })).not.toBeNull();
+    expect(escritasValidas({ ...base, resolucoes: ["a", "b", 3] })).toBeNull();
+    expect(escritasValidas({ ...base, resolucoes: "abc" })).toBeNull();
+    expect(escritasValidas(["a", "b", "c"])).toBeNull();
+    expect(escritasValidas(null)).toBeNull();
   });
 
-  test("dá para trocar o que escreveu até a distribuição", () => {
-    const j = escrever(escritas(["ana"]), "ana", ["x", "y", "z"]) as EstadoResolucoes;
-    expect(visaoDasResolucoes(j, "ana").minhas).toEqual(["x", "y", "z"]);
-    expect(escrever(distribuir(escritas(GENTE), semente(1)) as EstadoResolucoes, "ana", ["x", "y", "z"])).toBeNull();
+  test("a palavra regente é uma só: sem espaços, com até 30 letras", () => {
+    const base = doQue("ana");
+    expect(escritasValidas({ ...base, palavra: "bem-estar" })?.palavra).toBe("bem-estar");
+    expect(escritasValidas({ ...base, palavra: "duas palavras" })).toBeNull();
+    expect(escritasValidas({ ...base, palavra: "duas\tpalavras" })).toBeNull();
+    expect(escritasValidas({ ...base, palavra: "   " })).toBeNull();
+    expect(escritasValidas({ ...base, palavra: "x".repeat(31) })).toBeNull();
+    expect(escritasValidas({ ...base, palavra: 7 })).toBeNull();
+    expect(escritasValidas({ resolucoes: base.resolucoes, desejos: base.desejos })).toBeNull();
+  });
+
+  test("quem entrega aparece na contagem e vê o que escreveu; os outros não veem", () => {
+    const j = escrever(novoJogo(), "ana", doQue("ana")) as EstadoResolucoes;
+    expect(visaoDasResolucoes(j, "ana", 0)).toMatchObject({ escreveram: ["ana"], minhas: doQue("ana") });
+    expect(visaoDasResolucoes(j, "beto", 0)).toMatchObject({ escreveram: ["ana"], minhas: null });
+    expect(JSON.stringify(visaoDasResolucoes(j, "beto", 0))).not.toContain("ana resolve");
+  });
+
+  test("dá para trocar o que escreveu enquanto a votação não foi liberada", () => {
+    const j = escrever(escritas(["ana"]), "ana", { ...doQue("ana"), palavra: "outra" }) as EstadoResolucoes;
+    expect(visaoDasResolucoes(j, "ana", 0).minhas?.palavra).toBe("outra");
+    expect(visaoDasResolucoes(j, "ana", 0).escreveram).toEqual(["ana"]);
+    expect(escrever(liberado(), "ana", doQue("ana"))).toBeNull();
+  });
+
+  test("o que não está no formato é recusado", () => {
+    expect(escrever(novoJogo(), "ana", { ...doQue("ana"), palavra: "duas palavras" })).toBeNull();
   });
 });
 
-describe("distribuir", () => {
-  test("com uma pessoa só não há como distribuir", () => expect(distribuir(escritas(["ana"]), semente(1))).toBeNull());
+describe("liberar a votação", () => {
+  test("precisa de pelo menos duas pessoas com tudo entregue", () => {
+    expect(liberar(novoJogo(), semente(1))).toBeNull();
+    expect(liberar(escritas(["ana"]), semente(1))).toBeNull();
+    expect(liberar(escritas(["ana", "beto"]), semente(1))).not.toBeNull();
+  });
 
-  test("ninguém recebe as próprias, cada um recebe três e nenhuma se perde", () => {
-    for (let n = 1; n <= 60; n++) {
-      for (const gente of [GENTE, ["ana", "beto"], ["a", "b", "c", "d", "e", "f", "g"]]) {
-        const j = distribuir(escritas(gente), semente(n)) as EstadoResolucoes;
-        expect(j.etapa).toBe("adivinhar");
-        expect(j.cartas.every((c) => c.autor !== c.para)).toBe(true);
-        for (const p of gente) expect(j.cartas.filter((c) => c.para === p)).toHaveLength(RESOLUCOES_POR_PESSOA);
-        expect(j.cartas.map((c) => c.texto).sort()).toEqual(gente.flatMap(tres).sort());
-        expect([...j.ordem].sort((a, b) => a - b)).toEqual(j.cartas.map((_, i) => i));
-      }
+  test("só se libera uma vez", () => {
+    expect(liberar(liberado(), semente(2))).toBeNull();
+  });
+
+  test("vira uma carta por frase: primeiro todas as resoluções, depois os desejos, depois as palavras", () => {
+    for (let n = 1; n <= 20; n++) {
+      const j = liberado(GENTE, n);
+      expect(j.cartas.map((c) => c.tipo)).toEqual([
+        ...Array<string>(12).fill("resolucao"),
+        ...Array<string>(12).fill("desejo"),
+        ...Array<string>(4).fill("palavra"),
+      ]);
+      expect(j.cartas.map((c) => c.texto).sort()).toEqual(
+        GENTE.flatMap((p) => [...doQue(p).resolucoes, ...doQue(p).desejos, doQue(p).palavra]).sort(),
+      );
+      for (const c of j.cartas) expect(c.texto.startsWith(c.autores[0] as string) || c.texto === `palavra-${c.autores[0]}`).toBe(true);
     }
   });
 
-  test("mesmo com um sorteio teimoso a distribuição sai (e continua valendo as regras)", () => {
-    const j = distribuir(escritas(GENTE), () => 0.999999) as EstadoResolucoes;
-    expect(j.cartas.every((c) => c.autor !== c.para)).toBe(true);
-    for (const p of GENTE) expect(j.cartas.filter((c) => c.para === p)).toHaveLength(RESOLUCOES_POR_PESSOA);
+  test("a ordem dentro de cada grupo é sorteada: não entrega quem escreveu", () => {
+    const ordens = new Set<string>();
+    for (let n = 1; n <= 20; n++) ordens.add(liberado(GENTE, n).cartas.slice(0, 12).map((c) => c.autores[0]).join(","));
+    expect(ordens.size).toBeGreaterThan(10);
   });
 
-  test("cada um vê as três que recebeu, sem saber de quem são", () => {
-    const j = distribuir(escritas(GENTE), semente(7)) as EstadoResolucoes;
-    const v = visaoDasResolucoes(j, "ana");
-    expect(v.jogadores).toEqual(GENTE);
-    expect(v.recebidas).toHaveLength(3);
-    expect(v.recebidas.every((r) => !r.texto.startsWith("ana") && r.palpite === null)).toBe(true);
-    expect(v.recebidas.map((r) => Object.keys(r).sort())).toEqual(v.recebidas.map(() => ["id", "palpite", "texto"]));
-    expect(v.naMesa).toBeNull();
+  test("começa com a primeira carta aberta para votar, sem voto nenhum", () => {
+    const j = liberado();
+    expect(j).toMatchObject({ etapa: "votar", vez: 0 });
+    expect(mesa(j).votos).toEqual({});
   });
 
-  test("quem não escreveu fica de fora: não recebe nada", () => {
-    const j = distribuir(escritas(GENTE), semente(7)) as EstadoResolucoes;
-    expect(visaoDasResolucoes(j, "zeca").recebidas).toEqual([]);
-    expect(visaoDasResolucoes(j, null).recebidas).toEqual([]);
-  });
-});
-
-describe("palpitar", () => {
-  const j = distribuir(escritas(GENTE), semente(3)) as EstadoResolucoes;
-
-  test("a pessoa aposta em alguém para cada resolução que recebeu", () => {
-    const depois = apostar(j, "ana", true);
-    const v = visaoDasResolucoes(depois, "ana");
-    expect(v.palpitaram).toEqual(["ana"]);
-    expect(v.recebidas.every((r) => r.palpite !== null)).toBe(true);
-    expect(depois.etapa).toBe("adivinhar");
+  test("frases iguais do mesmo tipo viram uma carta só, com todos os autores", () => {
+    let j = escritas(GENTE);
+    j = escrever(j, "ana", { ...doQue("ana"), palavra: "Saúde" }) as EstadoResolucoes;
+    j = escrever(j, "beto", { ...doQue("beto"), palavra: "saude" }) as EstadoResolucoes;
+    j = escrever(j, "caio", { ...doQue("caio"), desejos: ["Viajar muito!", "caio deseja 2", "caio deseja 3"] }) as EstadoResolucoes;
+    j = escrever(j, "duda", { ...doQue("duda"), desejos: ["duda deseja 1", "viajar  muito", "duda deseja 3"] }) as EstadoResolucoes;
+    const cartas = (liberar(j, semente(3)) as EstadoResolucoes).cartas;
+    expect(cartas).toHaveLength(12 + 11 + 3);
+    expect(cartas.find((c) => c.tipo === "palavra" && c.autores.length === 2)?.autores.sort()).toEqual(["ana", "beto"]);
+    expect(cartas.find((c) => c.tipo === "desejo" && c.autores.length === 2)?.autores.sort()).toEqual(["caio", "duda"]);
   });
 
-  test("precisa apostar em todas as suas, e só nas suas", () => {
-    const minhas = j.cartas.map((c, id) => ({ c, id })).filter(({ c }) => c.para === "ana");
-    const alheia = j.cartas.findIndex((c) => c.para !== "ana");
-    const quase = Object.fromEntries(minhas.slice(1).map(({ id }) => [id, "beto"]));
-    expect(palpitar(j, "ana", quase)).toBeNull();
-    const todas = Object.fromEntries(minhas.map(({ id }) => [id, "beto"]));
-    expect(palpitar(j, "ana", { ...todas, [alheia]: "beto" })).toBeNull();
-    expect(palpitar(j, "ana", todas)).not.toBeNull();
-  });
-
-  test("não vale apostar em si mesma nem em quem não está jogando", () => {
-    const minhas = j.cartas.map((_, id) => id).filter((id) => j.cartas[id]?.para === "ana");
-    expect(palpitar(j, "ana", Object.fromEntries(minhas.map((id) => [id, "ana"])))).toBeNull();
-    expect(palpitar(j, "ana", Object.fromEntries(minhas.map((id) => [id, "zeca"])))).toBeNull();
-  });
-
-  test("quem não está jogando não aposta, e fora da etapa também não", () => {
-    expect(palpitar(j, "zeca", {})).toBeNull();
-    expect(palpitar(escritas(GENTE), "ana", {})).toBeNull();
-  });
-
-  test("dá para trocar os palpites enquanto faltar alguém", () => {
-    const depois = apostar(apostar(j, "ana", true), "ana", false);
-    expect(depois.palpitaram).toEqual(["ana"]);
-    expect(depois.cartas.filter((c) => c.para === "ana").every((c) => c.palpite !== c.autor)).toBe(true);
-  });
-
-  test("quando todos apostam, a revelação começa sozinha, com a primeira resolução fechada", () => {
-    const todos = GENTE.reduce((e, p) => apostar(e, p, true), j);
-    expect(todos.etapa).toBe("revelar");
-    expect(visaoDasResolucoes(todos, "ana").naMesa).toMatchObject({ numero: 1, total: 12, aberta: false, autor: null });
-  });
-
-  test("quem conduz pode começar a revelação sem esperar: quem não apostou fica sem palpite", () => {
-    const r = revelarSemEsperar(apostar(j, "ana", true)) as EstadoResolucoes;
-    expect(r.etapa).toBe("revelar");
-    expect(r.cartas.filter((c) => c.para === "beto").every((c) => c.palpite === null)).toBe(true);
-    expect(revelarSemEsperar(r)).toBeNull();
+  test("a mesma frase como resolução e como desejo são duas cartas", () => {
+    let j = escritas(["ana", "beto"]);
+    j = escrever(j, "ana", { ...doQue("ana"), resolucoes: ["viajar", "ana resolve 2", "ana resolve 3"] }) as EstadoResolucoes;
+    j = escrever(j, "beto", { ...doQue("beto"), desejos: ["viajar", "beto deseja 2", "beto deseja 3"] }) as EstadoResolucoes;
+    expect((liberar(j, semente(3)) as EstadoResolucoes).cartas).toHaveLength(14);
   });
 });
 
-describe("revelar", () => {
-  const apostado = ["ana", "beto", "caio"].reduce(
-    (e, p) => apostar(e, p, p !== "caio"),
-    distribuir(escritas(GENTE), semente(5)) as EstadoResolucoes,
-  );
-  /** Ana e Beto acertaram tudo, Caio errou tudo, Duda não apostou. */
-  const fechada = revelarSemEsperar(apostado) as EstadoResolucoes;
-  const carta = (j: EstadoResolucoes) => j.cartas[j.ordem[j.vez] as number];
-
-  test("fechada: todos veem o texto, quem recebeu e o palpite, mas não quem escreveu", () => {
-    const c = carta(fechada);
-    const v = visaoDasResolucoes(fechada, "zeca").naMesa;
-    expect(v).toEqual({
-      numero: 1,
-      total: 12,
-      texto: c?.texto,
-      para: c?.para,
-      palpite: c?.palpite,
-      aberta: false,
-      autor: null,
-      acertou: null,
-      minha: false,
-    });
+describe("votar", () => {
+  test("cada um vota em quem acha que escreveu; dá para trocar enquanto a votação está aberta", () => {
+    const j = liberado();
+    const autor = mesa(j).autores[0] as string;
+    const [a, b] = GENTE.filter((p) => p !== autor) as [string, string, string];
+    let v = votar(j, a, b) as EstadoResolucoes;
+    expect(mesa(v).votos).toEqual({ [a]: b });
+    v = votar(v, a, autor) as EstadoResolucoes;
+    expect(mesa(v).votos).toEqual({ [a]: autor });
+    expect(v.etapa).toBe("votar");
   });
 
-  test("só quem escreveu sabe que a resolução na mesa é sua", () => {
-    const autor = carta(fechada)?.autor as string;
-    expect(visaoDasResolucoes(fechada, autor).naMesa?.minha).toBe(true);
-    expect(GENTE.filter((p) => visaoDasResolucoes(fechada, p).naMesa?.minha)).toEqual([autor]);
+  test("quem escreveu a carta da mesa não vota nela", () => {
+    const j = liberado();
+    const autor = mesa(j).autores[0] as string;
+    expect(votar(j, autor, GENTE.find((p) => p !== autor) as string)).toBeNull();
   });
 
-  test("aberta: aparece quem escreveu e se o palpite estava certo", () => {
-    const aberta = avancar(fechada) as EstadoResolucoes;
-    const c = carta(aberta);
-    expect(visaoDasResolucoes(aberta, "ana").naMesa).toMatchObject({
-      numero: 1,
-      aberta: true,
-      autor: c?.autor,
-      acertou: c?.palpite === c?.autor,
-    });
+  test("não vale votar em si, em quem não joga, sendo de fora, nem fora da votação", () => {
+    const j = liberado();
+    const autor = mesa(j).autores[0] as string;
+    const a = GENTE.find((p) => p !== autor) as string;
+    expect(votar(j, a, a)).toBeNull();
+    expect(votar(j, a, "zeca")).toBeNull();
+    expect(votar(j, "zeca", autor)).toBeNull();
+    expect(votar(escritas(GENTE), a, autor)).toBeNull();
+    expect(votar(todosVotam(j, []), a, autor)).toBeNull();
   });
 
-  test("depois de aberta vem a próxima, fechada", () => {
-    const proxima = avancar(avancar(fechada) as EstadoResolucoes) as EstadoResolucoes;
-    expect(visaoDasResolucoes(proxima, "ana").naMesa).toMatchObject({ numero: 2, aberta: false, autor: null });
+  test("quando todos os que podem já votaram, o autor aparece na hora", () => {
+    const j = liberado();
+    const autor = mesa(j).autores[0] as string;
+    const [a, b, c] = GENTE.filter((p) => p !== autor) as [string, string, string];
+    let v = votar(votar(j, a, autor) as EstadoResolucoes, b, autor) as EstadoResolucoes;
+    expect(v.etapa).toBe("votar");
+    v = votar(v, c, a) as EstadoResolucoes;
+    expect(v).toMatchObject({ etapa: "revelar", prazo: null });
   });
 
-  test("o placar só conta o que já foi revelado e lista todos os jogadores", () => {
-    expect(visaoDasResolucoes(fechada, "ana").placar.map((l) => l.pontos)).toEqual([0, 0, 0, 0]);
-    expect(visaoDasResolucoes(fechada, "ana").placar.map((l) => l.pessoa).sort()).toEqual(GENTE);
-    const aberta = avancar(fechada) as EstadoResolucoes;
-    const c = carta(aberta);
-    const esperado = c?.palpite === c?.autor ? 1 : 0;
-    expect(visaoDasResolucoes(aberta, "ana").placar.reduce((s, l) => s + l.pontos, 0)).toBe(esperado);
+  test("o tempo: a votação ganha um prazo, e vencido o prazo o autor aparece mesmo sem votos", () => {
+    const j = comPrazo(liberado(), 1_000, 15_000);
+    expect(j.prazo).toBe(16_000);
+    expect(tempoEsgotado(j, 15_999)).toBe(false);
+    expect(tempoEsgotado(j, 16_000)).toBe(true);
+    expect(visaoDasResolucoes(j, "ana", 6_000).naMesa?.restaMs).toBe(10_000);
+    const fechada = revelar(j) as EstadoResolucoes;
+    expect(fechada).toMatchObject({ etapa: "revelar", prazo: null });
+    expect(tempoEsgotado(fechada, 99_000)).toBe(false);
+    expect(comPrazo(fechada, 1_000, 15_000).prazo).toBeNull();
+    expect(revelar(fechada)).toBeNull();
   });
 
-  test("depois da última aberta vem o resultado: um ponto por palpite certo", () => {
-    let j = fechada;
-    for (let i = 0; i < 12 * 2 - 1; i++) j = avancar(j) as EstadoResolucoes;
+  test("com a carta revelada, quem conduz passa para a próxima; depois da última vem o resultado", () => {
+    let j = liberado(["ana", "beto"]);
+    expect(avancar(j)).toBeNull();
+    for (let i = 0; i < 14; i++) {
+      expect(j).toMatchObject({ etapa: "votar", vez: i });
+      j = todosVotam(j, []);
+      expect(j.etapa).toBe("revelar");
+      j = avancar(j) as EstadoResolucoes;
+    }
+    expect(j.etapa).toBe("fim");
+    expect(avancar(j)).toBeNull();
+  });
+
+  test("uma carta que todo mundo escreveu não tem quem vote: já aparece revelada", () => {
+    let j = escritas(["ana", "beto"]);
+    j = escrever(j, "beto", { ...doQue("beto"), palavra: "palavra-ana" }) as EstadoResolucoes;
+    j = liberar(j, semente(5)) as EstadoResolucoes;
+    while (j.vez < j.cartas.length - 1) j = avancar(todosVotam(j, [])) as EstadoResolucoes;
+    expect(mesa(j).autores.sort()).toEqual(["ana", "beto"]);
     expect(j.etapa).toBe("revelar");
-    expect(visaoDasResolucoes(j, "ana").naMesa).toMatchObject({ numero: 12, aberta: true });
-    const fim = avancar(j) as EstadoResolucoes;
-    const v = visaoDasResolucoes(fim, "ana");
-    expect(v.etapa).toBe("fim");
-    expect(v.placar).toEqual([
-      { pessoa: "ana", pontos: 3 },
-      { pessoa: "beto", pontos: 3 },
-      { pessoa: "caio", pontos: 0 },
-      { pessoa: "duda", pontos: 0 },
-    ]);
-    expect(v.vencedores).toEqual(["ana", "beto"]);
-    expect(avancar(fim)).toBeNull();
-  });
-
-  test("antes da revelação não há o que avançar", () => {
-    expect(avancar(novoJogo())).toBeNull();
-    expect(avancar(apostado)).toBeNull();
   });
 });
 
-describe("gravar e retomar", () => {
-  const meio = avancar(
-    revelarSemEsperar(apostar(distribuir(escritas(GENTE), semente(9)) as EstadoResolucoes, "ana", true)) as EstadoResolucoes,
-  ) as EstadoResolucoes;
-
-  test("o jogo volta igual do disco, em qualquer etapa", () => {
-    for (const j of [novoJogo(), escritas(GENTE), distribuir(escritas(GENTE), semente(9)) as EstadoResolucoes, meio]) {
-      expect(lerJogo(JSON.parse(JSON.stringify(j)))).toEqual(j);
-    }
+describe("o que cada celular vê", () => {
+  test("durante a votação: a frase, o tipo, quem já votou e o próprio voto; nunca o autor", () => {
+    const j = comPrazo(liberado(), 0, 15_000);
+    const autor = mesa(j).autores[0] as string;
+    const [a, b] = GENTE.filter((p) => p !== autor) as [string, string, string];
+    const v = votar(j, a, b) as EstadoResolucoes;
+    const doA = visaoDasResolucoes(v, a, 0);
+    expect(doA.jogadores).toEqual(GENTE);
+    expect(doA.naMesa).toMatchObject({
+      numero: 1,
+      total: 28,
+      tipo: "resolucao",
+      texto: mesa(j).texto,
+      minha: false,
+      votaram: [a],
+      meuVoto: b,
+      autores: null,
+      acertaram: null,
+      votos: null,
+    });
+    expect(visaoDasResolucoes(v, b, 0).naMesa).toMatchObject({ meuVoto: null, minha: false });
+    expect(visaoDasResolucoes(v, autor, 0).naMesa).toMatchObject({ meuVoto: null, minha: true });
   });
 
-  test("qualquer coisa fora do formato vira nenhum jogo", () => {
+  test("o que vai para o celular de quem vota não diz de quem é a carta, nem em quem os outros votaram", () => {
+    const j = liberado();
+    const autor = mesa(j).autores[0] as string;
+    const [a, b] = GENTE.filter((p) => p !== autor) as [string, string, string];
+    const v = votar(j, a, autor) as EstadoResolucoes;
+    const doB = visaoDasResolucoes(v, b, 0);
+    expect(doB.naMesa).not.toBeNull();
+    const semTexto = JSON.stringify({ ...doB, naMesa: { ...doB.naMesa, texto: "", votaram: [] }, jogadores: [], escreveram: [], placar: [] });
+    expect(semTexto).not.toContain(autor);
+  });
+
+  test("revelada: quem escreveu, quem acertou e o voto de cada um", () => {
+    const j = liberado();
+    const autor = mesa(j).autores[0] as string;
+    const [a, b, c] = GENTE.filter((p) => p !== autor) as [string, string, string];
+    const v = todosVotam(j, [a, c]);
+    const visao = visaoDasResolucoes(v, b, 0);
+    expect(visao.etapa).toBe("revelar");
+    expect(visao.naMesa).toMatchObject({ autores: [autor], restaMs: null });
+    expect(visao.naMesa?.acertaram?.sort()).toEqual([a, c].sort());
+    expect(visao.naMesa?.votos).toHaveLength(3);
+    expect(visao.naMesa?.votos).toContainEqual({ pessoa: a, em: autor });
+  });
+
+  test("cada voto certo vale um ponto, e só conta carta já revelada", () => {
+    let j = liberado(["ana", "beto", "caio"]);
+    const pontos = (e: EstadoResolucoes) => Object.fromEntries(visaoDasResolucoes(e, "ana", 0).placar.map((l) => [l.pessoa, l.pontos]));
+    expect(pontos(j)).toEqual({ ana: 0, beto: 0, caio: 0 });
+    const autor = mesa(j).autores[0] as string;
+    const [a, b] = ["ana", "beto", "caio"].filter((p) => p !== autor) as [string, string];
+    j = votar(j, a, autor) as EstadoResolucoes;
+    expect(pontos(j)[a]).toBe(0);
+    j = votar(j, b, a) as EstadoResolucoes;
+    expect(pontos(j)).toEqual({ [autor]: 0, [a]: 1, [b]: 0 });
+    expect(visaoDasResolucoes(j, "ana", 0).placar[0]?.pessoa).toBe(a);
+  });
+
+  test("numa carta com mais de um autor, votar em qualquer um deles é acertar", () => {
+    let j = escritas(GENTE);
+    j = escrever(j, "beto", { ...doQue("beto"), palavra: "palavra-ana" }) as EstadoResolucoes;
+    j = liberar(j, semente(5)) as EstadoResolucoes;
+    while (mesa(j).autores.length < 2) j = avancar(todosVotam(j, [])) as EstadoResolucoes;
+    const antes = Object.fromEntries(visaoDasResolucoes(j, "ana", 0).placar.map((l) => [l.pessoa, l.pontos]));
+    j = votar(votar(j, "caio", "ana") as EstadoResolucoes, "duda", "beto") as EstadoResolucoes;
+    expect(j.etapa).toBe("revelar");
+    const v = visaoDasResolucoes(j, "ana", 0);
+    expect(v.naMesa?.acertaram?.sort()).toEqual(["caio", "duda"]);
+    const depois = Object.fromEntries(v.placar.map((l) => [l.pessoa, l.pontos]));
+    expect((depois.caio ?? 0) - (antes.caio ?? 0)).toBe(1);
+    expect((depois.duda ?? 0) - (antes.duda ?? 0)).toBe(1);
+  });
+
+  test("no fim: ganha quem acertou mais, empate divide, e sem acerto ninguém ganha", () => {
+    const jogar = (certos: string[]) => {
+      let j = liberado(["ana", "beto", "caio"]);
+      while (j.etapa !== "fim") j = avancar(todosVotam(j, certos)) as EstadoResolucoes;
+      return visaoDasResolucoes(j, "ana", 0);
+    };
+    expect(jogar(["ana"])).toMatchObject({ etapa: "fim", vencedores: ["ana"], naMesa: null });
+    expect(jogar(["ana", "beto"]).vencedores?.sort()).toEqual(["ana", "beto"]);
+    expect(jogar([]).vencedores).toEqual([]);
+    expect(jogar(["ana"]).placar[0]).toEqual({ pessoa: "ana", pontos: 14 });
+  });
+
+  test("antes do fim não há vencedores", () => {
+    expect(visaoDasResolucoes(liberado(), "ana", 0).vencedores).toBeNull();
+  });
+
+  test("quem não escreveu fica de fora: vê a carta, mas não vota", () => {
+    const j = liberado(["ana", "beto"]);
+    const v = visaoDasResolucoes(j, "zeca", 0);
+    expect(v.jogadores).toEqual(["ana", "beto"]);
+    expect(v.naMesa).toMatchObject({ minha: false, meuVoto: null });
+    expect(votar(j, "zeca", "ana")).toBeNull();
+  });
+});
+
+describe("guardar e retomar", () => {
+  test("um jogo gravado volta igual, em qualquer etapa", () => {
+    const etapas = [
+      novoJogo(),
+      escritas(GENTE),
+      comPrazo(liberado(), 5, 15_000),
+      todosVotam(liberado(), ["ana"]),
+      avancar(todosVotam(liberado(), ["ana"])) as EstadoResolucoes,
+    ];
+    for (const j of etapas) expect(lerJogo(JSON.parse(JSON.stringify(j)))).toEqual(j);
+  });
+
+  test("o que não tem o formato do jogo vira nenhum jogo", () => {
+    const j = todosVotam(liberado(), ["ana"]);
     expect(lerJogo(null)).toBeNull();
-    expect(lerJogo({ ...meio, etapa: "outra" })).toBeNull();
-    expect(lerJogo({ ...meio, vez: 99 })).toBeNull();
-    expect(lerJogo({ ...meio, ordem: [0, 0, 1] })).toBeNull();
-    expect(lerJogo({ ...meio, cartas: [{ autor: "ana", texto: 3, para: "beto", palpite: null }] })).toBeNull();
-    expect(lerJogo({ ...meio, escritas: { ana: ["só uma"] } })).toBeNull();
-    expect(lerJogo({ ...meio, aberta: "sim" })).toBeNull();
+    expect(lerJogo("jogo")).toBeNull();
+    expect(lerJogo({ ...j, etapa: "adivinhar" })).toBeNull();
+    expect(lerJogo({ ...j, vez: 99 })).toBeNull();
+    expect(lerJogo({ ...j, prazo: "já" })).toBeNull();
+    expect(lerJogo({ ...j, cartas: j.cartas.slice(1) })).toBeNull();
+    expect(lerJogo({ ...j, cartas: [{ ...j.cartas[0], autores: ["zeca"] }, ...j.cartas.slice(1)] })).toBeNull();
+    expect(lerJogo({ ...j, cartas: [{ ...j.cartas[0], votos: { zeca: "ana" } }, ...j.cartas.slice(1)] })).toBeNull();
+    expect(lerJogo({ ...j, cartas: [{ ...j.cartas[0], tipo: "promessa" }, ...j.cartas.slice(1)] })).toBeNull();
+    expect(lerJogo({ ...j, escritas: { ana: ["a", "b", "c"] } })).toBeNull();
+  });
+
+  test("um jogo da versão antiga (só três resoluções por pessoa) é descartado", () => {
+    expect(
+      lerJogo({
+        etapa: "escrever",
+        escritas: { ana: ["a", "b", "c"] },
+        cartas: [],
+        palpitaram: [],
+        ordem: [],
+        vez: 0,
+        aberta: false,
+      }),
+    ).toBeNull();
   });
 });

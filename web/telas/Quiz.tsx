@@ -10,6 +10,7 @@ import type { EstadoPublico, PessoaPublica } from "../../compartilhado/tipos";
 import { Avatar } from "../pecas/Avatar";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
+import { Cronometro, useResta } from "../pecas/Cronometro";
 import { Placar } from "../pecas/Placar";
 import { comArtigo, comArtigoNoInicio, juntar } from "../textos";
 import { euNaFesta, type PropsDeTela } from "./tipos";
@@ -86,37 +87,6 @@ function Entrada(props: { pergunta: PerguntaPublica; valor: string; mudar(valor:
   );
 }
 
-/**
- * Quantos milissegundos faltam para a pergunta fechar. O servidor diz quanto falta na hora em que
- * manda a notícia, e a contagem segue daqui, sem depender da hora certa no relógio do celular.
- */
-function useResta(restaMs: number | null): number | null {
-  const [fim, setFim] = useState<number | null>(null);
-  const [agora, setAgora] = useState(() => performance.now());
-  useEffect(() => {
-    setFim(restaMs === null ? null : performance.now() + restaMs);
-    setAgora(performance.now());
-    if (restaMs === null) return;
-    const relogio = window.setInterval(() => setAgora(performance.now()), 200);
-    return () => window.clearInterval(relogio);
-  }, [restaMs]);
-  return fim === null ? restaMs : Math.max(0, fim - agora);
-}
-
-/** O cronômetro da pergunta: os segundos que faltam e uma barra que esvazia. */
-function Cronometro({ resta }: { resta: number }) {
-  const segundos = Math.ceil(resta / 1000);
-  const acabando = segundos <= 10;
-  return (
-    <div className={acabando ? "cronometro acabando" : "cronometro"} role="timer" aria-label={`Faltam ${segundos} segundos`}>
-      <span className="trilho">
-        <span className="barra" style={{ width: `${Math.min(100, (resta / TEMPO_POR_PERGUNTA_MS) * 100)}%` }} />
-      </span>
-      <b>{segundos}s</b>
-    </div>
-  );
-}
-
 /** A pergunta aberta: foto, pergunta e o jeito de responder. */
 function Pergunta({ estado, quiz, agir }: Pedaco) {
   const resta = useResta(quiz.restaMs);
@@ -134,7 +104,7 @@ function Pergunta({ estado, quiz, agir }: Pedaco) {
 
   return (
     <form className="miolo" onSubmit={(e) => void enviar(e)}>
-      {resta !== null && <Cronometro resta={resta} />}
+      {resta !== null && <Cronometro resta={resta} total={TEMPO_POR_PERGUNTA_MS} alerta={10} />}
       <Imagem endereco={quiz.pergunta.imagem} />
       <h2 className="enunciado">{quiz.pergunta.texto}</h2>
 

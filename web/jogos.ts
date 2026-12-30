@@ -30,8 +30,8 @@ export const JOGOS: Jogo[] = [
     icone: "✍️",
     cor: "var(--roxo)",
     titulo: "De quem é a resolução?",
-    texto: "Todos escrevem promessas para 2027. Adivinhe quem escreveu cada uma.",
-    meta: ["20 min", "Cada um por si"],
+    texto: "Resoluções, desejos e a palavra de 2027. Vote em quem escreveu cada um.",
+    meta: ["30 min", "Cada um por si"],
   },
   {
     id: "cinema",

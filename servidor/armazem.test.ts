@@ -127,12 +127,10 @@ test("partida gravada fora do formato, ou com a sala fechada, é descartada", ()
 test("a brincadeira das resoluções sobrevive a um reinício, e some com a sala fechada", () => {
   const jogo = {
     etapa: "escrever" as const,
-    escritas: { ana: ["a", "b", "c"] },
+    escritas: { ana: { resolucoes: ["a", "b", "c"], desejos: ["d", "e", "f"], palavra: "paz" } },
     cartas: [],
-    palpitaram: [],
-    ordem: [],
     vez: 0,
-    aberta: false,
+    prazo: null,
   };
   salvar(arq, { ...comHubAberto, resolucoes: jogo });
   expect(carregar(arq, P).resolucoes).toEqual(jogo);

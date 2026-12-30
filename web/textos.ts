@@ -13,6 +13,9 @@ export const souFulano = (p: Nomeada): string => `Sou ${comArtigo(p)}!`;
 /** "da Denise", "do Lucas". */
 export const deFulano = (p: Nomeada): string => `d${comArtigo(p)}`;
 
+/** "na Denise", "no Lucas". */
+export const emFulano = (p: Nomeada): string => `n${comArtigo(p)}`;
+
 /** "A Denise", "O Lucas": para começar uma frase. */
 export const comArtigoNoInicio = (p: Nomeada): string => `${p.artigo.toUpperCase()} ${p.nome}`;
 

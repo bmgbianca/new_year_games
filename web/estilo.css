@@ -1090,11 +1090,32 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 .resolucoes .papel.grande::before { content: "“"; }
 .resolucoes .papel.grande::after { content: "”"; }
 
-/* Adivinhar: cada resolução recebida com as pessoas em quem se pode apostar. */
-.resolucoes .recebidas { display: grid; gap: 22px; margin: 18px 0 0; padding: 0; list-style: none; }
-.resolucoes .suspeitos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.resolucoes .papel.grande.longa { padding: 16px; font-size: 20px; }
+.resolucoes .papel.grande.palavra { font-size: 34px; }
+.resolucoes .papel.grande.palavra::before,
+.resolucoes .papel.grande.palavra::after { content: none; }
+
+/* Cada tipo de carta tem a sua cor, na etiqueta e no papel. */
+.resolucoes .andamento.resolucao { background: var(--amarelo); }
+.resolucoes .andamento.desejo { background: var(--rosa); }
+.resolucoes .andamento.palavra { background: var(--azul); }
+.resolucoes .papel.grande.desejo { background: color-mix(in srgb, var(--rosa) 30%, white); }
+.resolucoes .papel.grande.palavra { background: color-mix(in srgb, var(--azul) 30%, white); }
+
+/* Escrever: o que já foi entregue, em três grupos, e o campo da palavra. */
+.resolucoes h3.grupo { margin: 20px 0 0; font: 600 15px var(--titulo); letter-spacing: 0.04em; text-transform: uppercase; color: var(--suave); }
+.resolucoes h3.grupo + .papeis,
+.resolucoes h3.grupo + .papel { margin-top: 8px; }
+.resolucoes input.campo.palavra { margin-top: 18px; text-align: center; font: 600 26px var(--titulo); }
+
+/* Votar: o tempo, e as pessoas em quem se pode votar. */
+.resolucoes .papel.grande + .cronometro { margin: 16px 0 0; }
+.resolucoes h3.quem-foi { margin: 14px 0 0; text-align: center; font-size: 20px; }
+.resolucoes .suspeitos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; margin-top: 8px; }
 .resolucoes .suspeito {
   display: grid;
+  flex: 0 0 calc((100% - 16px) / 3);
+  align-content: start;
   justify-items: center;
   gap: 4px;
   min-height: 56px;
@@ -1108,49 +1129,64 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 }
 .resolucoes .suspeito span:last-child { overflow-wrap: anywhere; }
 .resolucoes .suspeito[aria-pressed="true"] { border-color: var(--tinta); background: var(--amarelo); box-shadow: 0 3px 0 var(--tinta); }
-.resolucoes .aposta-feita {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: 16.5px;
-  color: var(--suave);
-}
-.resolucoes .aposta-feita b { font: 600 19px var(--titulo); color: var(--tinta); }
-
-/* Revelar: quem recebeu, em quem apostou e, depois, quem escreveu. */
+.resolucoes .suspeito:disabled { cursor: default; opacity: 0.55; }
+.resolucoes .suspeito[aria-pressed="true"]:disabled { opacity: 1; }
 .resolucoes .segredo {
   align-self: center;
-  margin-top: 12px;
+  margin-top: 16px;
   padding: 3px 14px;
   border: 2px dashed var(--tinta);
   border-radius: 999px;
   font: 600 15px var(--titulo);
   background: var(--rosa);
 }
-.resolucoes .aposta { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-top: 18px; }
-.resolucoes .aposta .quem { display: grid; justify-items: center; gap: 4px; text-align: center; }
-.resolucoes .aposta small { font: 600 14px var(--titulo); letter-spacing: 0.04em; text-transform: uppercase; color: var(--suave); }
-.resolucoes .aposta b { overflow-wrap: anywhere; font: 600 19px var(--titulo); }
-.resolucoes .aposta b.vazio { font-weight: 400; color: var(--suave); }
-.resolucoes .aposta .seta { margin-top: 18px; font: 700 26px var(--titulo); }
-.resolucoes .suspense { margin-top: 20px; text-align: center; font: 600 20px var(--titulo); color: var(--suave); }
+
+/* Revelar: quem escreveu, o resultado de quem olha e os votos. */
 .resolucoes .autoria {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  margin-top: 20px;
+  margin-top: 16px;
   padding: 14px 16px;
   border: 3px solid var(--tinta);
   border-radius: 22px;
   background: var(--papel);
   box-shadow: 0 5px 0 var(--tinta);
 }
+.resolucoes .autoria .rostos { display: flex; flex: none; }
 .resolucoes .autoria .avatar.grande { flex: none; margin: 0; }
+.resolucoes .autoria .avatar.grande + .avatar.grande { margin-left: -22px; }
+.resolucoes .autoria p { min-width: 0; }
 .resolucoes .autoria small { display: block; font: 600 14px var(--titulo); letter-spacing: 0.04em; text-transform: uppercase; color: var(--suave); }
 .resolucoes .autoria b { display: block; overflow-wrap: anywhere; font: 700 27px/1.1 var(--titulo); }
 .resolucoes .autoria + .resultado { margin-top: 14px; }
+.resolucoes .resultado.sua { background: var(--amarelo); }
+.resolucoes .resultado.sua .selo { stroke-width: 2.4; }
+.resolucoes .votos { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.resolucoes .votos li {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px 8px 8px;
+  border: 3px solid var(--tinta);
+  border-radius: 20px;
+  background: var(--papel);
+}
+.resolucoes .votos li.certa { background: color-mix(in srgb, var(--verde) 38%, white); }
+.resolucoes .votos .quem { min-width: 0; }
+.resolucoes .votos .quem b { display: block; overflow-wrap: anywhere; font: 600 19px/1.2 var(--titulo); }
+.resolucoes .votos .quem small { display: block; overflow-wrap: anywhere; font: 600 14px/1.3 var(--titulo); color: var(--suave); }
+.resolucoes .votos li.certa .quem small { color: var(--tinta); }
+.resolucoes .votos .marca {
+  padding: 2px 10px;
+  white-space: nowrap;
+  border: 2px solid var(--tinta);
+  border-radius: 999px;
+  font: 600 14px var(--titulo);
+  background: var(--papel);
+}
 
 /* A contagem fica junto do botão fixo, para nunca se esconder atrás dele. */
 .resolucoes .empurra:has(.contagem) {

@@ -1,179 +1,211 @@
 import type { LinhaDoPlacar } from "../../compartilhado/quiz";
 import {
+  DESEJOS_POR_PESSOA,
   MINIMO_DE_AUTORES,
   RESOLUCOES_POR_PESSOA,
+  TAMANHO_DA_PALAVRA,
   TAMANHO_DA_RESOLUCAO,
+  type Escritas,
   type EtapaDasResolucoes,
   type ResolucoesPublico,
+  type TipoDeCarta,
 } from "../../compartilhado/resolucoes";
 import { sortear } from "../quiz/partida";
 
 /* "De quem é a resolução?", sem rede e sem disco: entra um estado, sai o novo estado (ou null se não pode). */
 
-/** Uma resolução depois de distribuída: quem escreveu, quem recebeu e em quem essa pessoa apostou. */
+/** Uma frase na votação: o que é, quem escreveu e em quem cada um votou. */
 export interface Carta {
-  autor: string;
+  tipo: TipoDeCarta;
   texto: string;
-  para: string;
-  palpite: string | null;
+  /** Quem escreveu. Mais de uma pessoa quando escreveram a mesma coisa. */
+  autores: string[];
+  /** Quem votou (id) → em quem (id). */
+  votos: Record<string, string>;
 }
 
 export interface EstadoResolucoes {
   etapa: EtapaDasResolucoes;
   /** O que cada pessoa (id) escreveu. Quem está aqui é quem joga. */
-  escritas: Record<string, string[]>;
-  /** As resoluções distribuídas, embaralhadas. Vazio enquanto se escreve. */
+  escritas: Record<string, Escritas>;
+  /** As cartas na ordem em que vão para a mesa. Vazio enquanto se escreve. */
   cartas: Carta[];
-  /** Quem já entregou os palpites. */
-  palpitaram: string[];
-  /** A ordem em que as cartas são reveladas (índices de `cartas`). */
-  ordem: number[];
-  /** Na revelação: a posição, em `ordem`, da carta que está na mesa. */
+  /** A posição, em `cartas`, da carta que está na mesa. */
   vez: number;
-  /** Na revelação: já se mostrou quem escreveu a carta da mesa? */
-  aberta: boolean;
+  /** Com a votação aberta: o instante (ms) em que ela fecha sozinha. Sem prazo marcado, null. */
+  prazo: number | null;
 }
 
 export function novoJogo(): EstadoResolucoes {
-  return { etapa: "escrever", escritas: {}, cartas: [], palpitaram: [], ordem: [], vez: 0, aberta: false };
+  return { etapa: "escrever", escritas: {}, cartas: [], vez: 0, prazo: null };
 }
 
-/** Confere o que veio do celular: as três resoluções, sem espaço sobrando. Fora disso, null. */
-export function textosValidos(textos: unknown): string[] | null {
-  if (!Array.isArray(textos) || textos.length !== RESOLUCOES_POR_PESSOA) return null;
-  const limpos: string[] = [];
-  for (const t of textos as unknown[]) {
+/** Uma lista de frases: a quantidade certa, com texto e sem espaço sobrando. */
+function frases(bruto: unknown, quantas: number): string[] | null {
+  if (!Array.isArray(bruto) || bruto.length !== quantas) return null;
+  const limpas: string[] = [];
+  for (const t of bruto as unknown[]) {
     if (typeof t !== "string") return null;
-    const limpo = t.trim();
-    if (limpo === "" || limpo.length > TAMANHO_DA_RESOLUCAO) return null;
-    limpos.push(limpo);
+    const limpa = t.trim();
+    if (limpa === "" || limpa.length > TAMANHO_DA_RESOLUCAO) return null;
+    limpas.push(limpa);
   }
-  return limpos;
+  return limpas;
 }
 
-/** Entrega (ou troca) as resoluções de uma pessoa. */
-export function escrever(j: EstadoResolucoes, pessoa: string, textos: unknown): EstadoResolucoes | null {
+/** Confere o que veio do celular: três resoluções, três desejos e uma palavra só. Fora disso, null. */
+export function escritasValidas(bruto: unknown): Escritas | null {
+  if (typeof bruto !== "object" || bruto === null || Array.isArray(bruto)) return null;
+  const { resolucoes, desejos, palavra } = bruto as Record<string, unknown>;
+  const r = frases(resolucoes, RESOLUCOES_POR_PESSOA);
+  const d = frases(desejos, DESEJOS_POR_PESSOA);
+  if (r === null || d === null || typeof palavra !== "string") return null;
+  const p = palavra.trim();
+  if (p === "" || p.length > TAMANHO_DA_PALAVRA || /\s/.test(p)) return null;
+  return { resolucoes: r, desejos: d, palavra: p };
+}
+
+/** Entrega (ou troca) o que uma pessoa escreveu. */
+export function escrever(j: EstadoResolucoes, pessoa: string, escritas: unknown): EstadoResolucoes | null {
   if (j.etapa !== "escrever") return null;
-  const limpos = textosValidos(textos);
-  if (limpos === null) return null;
-  return { ...j, escritas: { ...j.escritas, [pessoa]: limpos } };
+  const limpas = escritasValidas(escritas);
+  if (limpas === null) return null;
+  return { ...j, escritas: { ...j.escritas, [pessoa]: limpas } };
 }
 
-const autores = (j: EstadoResolucoes): string[] => Object.keys(j.escritas);
+const jogadores = (j: EstadoResolucoes): string[] => Object.keys(j.escritas);
+
+/** Para saber se duas pessoas escreveram a mesma coisa: sem maiúsculas, acentos, pontuação no fim e espaços a mais. */
+const chave = (texto: string): string =>
+  texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[\s.!?…]+$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** As cartas de um tipo: uma por frase diferente, com todos os que a escreveram. */
+function cartasDe(j: EstadoResolucoes, tipo: TipoDeCarta, textosDe: (e: Escritas) => string[]): Carta[] {
+  const porChave = new Map<string, Carta>();
+  for (const [pessoa, escritas] of Object.entries(j.escritas)) {
+    for (const texto of textosDe(escritas)) {
+      const k = chave(texto);
+      const igual = porChave.get(k);
+      if (igual === undefined) porChave.set(k, { tipo, texto, autores: [pessoa], votos: {} });
+      else if (!igual.autores.includes(pessoa)) igual.autores.push(pessoa);
+    }
+  }
+  return [...porChave.values()];
+}
+
+/** Todas as cartas do que foi escrito, sem ordem sorteada: resoluções, desejos e palavras. */
+function montar(j: EstadoResolucoes): Carta[][] {
+  return [
+    cartasDe(j, "resolucao", (e) => e.resolucoes),
+    cartasDe(j, "desejo", (e) => e.desejos),
+    cartasDe(j, "palavra", (e) => [e.palavra]),
+  ];
+}
+
+/** Quem pode votar na carta: quem joga e não a escreveu. */
+const eleitores = (j: EstadoResolucoes, carta: Carta): string[] =>
+  jogadores(j).filter((p) => !carta.autores.includes(p));
+
+/** Põe na mesa a carta da posição `vez`. Sem ninguém para votar nela, já aparece revelada. */
+function porNaMesa(j: EstadoResolucoes, vez: number): EstadoResolucoes {
+  const carta = j.cartas[vez];
+  const temVoto = carta !== undefined && eleitores(j, carta).length > 0;
+  return { ...j, vez, etapa: temVoto ? "votar" : "revelar", prazo: null };
+}
 
 /**
- * Mistura tudo e distribui: cada pessoa recebe tantas quantas escreveu, e nunca uma das suas.
- * Tenta ao acaso; se o sorteio não colaborar, passa as resoluções para os vizinhos de uma roda.
+ * Quem conduz libera a votação: tudo vira carta, na ordem resoluções → desejos → palavras,
+ * com a ordem dentro de cada grupo sorteada.
  */
-export function distribuir(j: EstadoResolucoes, aleatorio: () => number = Math.random): EstadoResolucoes | null {
+export function liberar(j: EstadoResolucoes, aleatorio: () => number = Math.random): EstadoResolucoes | null {
   if (j.etapa !== "escrever") return null;
-  const gente = autores(j);
-  if (gente.length < MINIMO_DE_AUTORES) return null;
-  const todas = gente.flatMap((autor) => (j.escritas[autor] ?? []).map((texto) => ({ autor, texto })));
-
-  let cartas: Carta[] | null = null;
-  for (let tentativa = 0; tentativa < 300 && cartas === null; tentativa++) {
-    const mesa = sortear(gente, aleatorio);
-    const dadas = sortear(todas, aleatorio).map((c, i) => ({
-      ...c,
-      para: mesa[i % mesa.length] as string,
-      palpite: null,
-    }));
-    if (dadas.every((c) => c.autor !== c.para)) cartas = dadas;
-  }
-  if (cartas === null) {
-    const n = gente.length;
-    cartas = gente.flatMap((autor, i) =>
-      (j.escritas[autor] ?? []).map((texto, k) => ({
-        autor,
-        texto,
-        para: gente[(i + 1 + (k % (n - 1))) % n] as string,
-        palpite: null,
-      })),
-    );
-  }
-  // A posição da carta não pode entregar o autor: embaralha de novo antes de guardar.
-  cartas = sortear(cartas, aleatorio);
-  return {
-    ...j,
-    etapa: "adivinhar",
-    cartas,
-    palpitaram: [],
-    ordem: sortear(cartas.map((_, i) => i), aleatorio),
-    vez: 0,
-    aberta: false,
-  };
+  if (jogadores(j).length < MINIMO_DE_AUTORES) return null;
+  const cartas = montar(j).flatMap((grupo) => sortear(grupo, aleatorio));
+  return porNaMesa({ ...j, cartas }, 0);
 }
 
-/** Entrega (ou troca) os palpites de uma pessoa: um para cada resolução que ela recebeu. */
-export function palpitar(j: EstadoResolucoes, pessoa: string, palpites: Record<string, string>): EstadoResolucoes | null {
-  if (j.etapa !== "adivinhar") return null;
-  const gente = autores(j);
-  if (!gente.includes(pessoa)) return null;
-  const minhas = j.cartas.map((c, id) => (c.para === pessoa ? String(id) : null)).filter((id) => id !== null);
-  const dadas = Object.keys(palpites);
-  if (dadas.length !== minhas.length || !minhas.every((id) => id in palpites)) return null;
-  if (!Object.values(palpites).every((quem) => quem !== pessoa && gente.includes(quem))) return null;
-
-  const cartas = j.cartas.map((c, id) => (c.para === pessoa ? { ...c, palpite: palpites[id] as string } : c));
-  const palpitaram = j.palpitaram.includes(pessoa) ? j.palpitaram : [...j.palpitaram, pessoa];
-  const todos = gente.every((p) => palpitaram.includes(p));
-  return { ...j, cartas, palpitaram, etapa: todos ? "revelar" : "adivinhar", vez: 0, aberta: false };
+/** Marca até quando a votação aberta fica aberta. */
+export function comPrazo(j: EstadoResolucoes, agora: number, tempoMs: number): EstadoResolucoes {
+  return j.etapa === "votar" ? { ...j, prazo: agora + tempoMs } : j;
 }
 
-/** Quem conduz começa a revelação sem esperar os palpites que faltam. */
-export function revelarSemEsperar(j: EstadoResolucoes): EstadoResolucoes | null {
-  return j.etapa === "adivinhar" ? { ...j, etapa: "revelar", vez: 0, aberta: false } : null;
+/** O tempo da votação aberta já acabou? */
+export function tempoEsgotado(j: EstadoResolucoes, agora: number): boolean {
+  return j.etapa === "votar" && j.prazo !== null && agora >= j.prazo;
 }
 
-/** Na revelação: abre a carta da mesa; aberta, passa para a próxima; na última, vai para o resultado. */
+/** Fecha a votação da carta da mesa e mostra quem escreveu. */
+export function revelar(j: EstadoResolucoes): EstadoResolucoes | null {
+  return j.etapa === "votar" ? { ...j, etapa: "revelar", prazo: null } : null;
+}
+
+/** Vota (ou troca o voto) na carta da mesa. Quando todos os que podem já votaram, ela é revelada. */
+export function votar(j: EstadoResolucoes, pessoa: string, em: string): EstadoResolucoes | null {
+  if (j.etapa !== "votar") return null;
+  const carta = j.cartas[j.vez];
+  if (carta === undefined) return null;
+  const podem = eleitores(j, carta);
+  if (!podem.includes(pessoa)) return null;
+  if (em === pessoa || !jogadores(j).includes(em)) return null;
+  const votos = { ...carta.votos, [pessoa]: em };
+  const comVoto = { ...j, cartas: j.cartas.map((c, i) => (i === j.vez ? { ...c, votos } : c)) };
+  return podem.every((p) => p in votos) ? revelar(comVoto) : comVoto;
+}
+
+/** Com a carta revelada: passa para a próxima; na última, vai para o resultado. */
 export function avancar(j: EstadoResolucoes): EstadoResolucoes | null {
   if (j.etapa !== "revelar") return null;
-  if (!j.aberta) return { ...j, aberta: true };
-  if (j.vez + 1 >= j.ordem.length) return { ...j, etapa: "fim" };
-  return { ...j, vez: j.vez + 1, aberta: false };
+  if (j.vez + 1 >= j.cartas.length) return { ...j, etapa: "fim", prazo: null };
+  return porNaMesa(j, j.vez + 1);
 }
 
-/** Um ponto por palpite certo, contando só as cartas já abertas. */
+const acertou = (carta: Carta, pessoa: string): boolean => carta.autores.includes(carta.votos[pessoa] ?? "");
+
+/** Um ponto por voto certo, contando só as cartas já reveladas. */
 function placar(j: EstadoResolucoes): LinhaDoPlacar[] {
   if (j.etapa === "escrever") return [];
-  const abertas = j.etapa === "fim" ? j.ordem.length : j.etapa === "revelar" ? j.vez + (j.aberta ? 1 : 0) : 0;
-  const pontos = new Map(autores(j).map((p) => [p, 0]));
-  for (const id of j.ordem.slice(0, abertas)) {
-    const c = j.cartas[id];
-    if (c !== undefined && c.palpite === c.autor) pontos.set(c.para, (pontos.get(c.para) ?? 0) + 1);
+  const reveladas = j.etapa === "fim" ? j.cartas.length : j.vez + (j.etapa === "revelar" ? 1 : 0);
+  const pontos = new Map(jogadores(j).map((p) => [p, 0]));
+  for (const carta of j.cartas.slice(0, reveladas)) {
+    for (const pessoa of Object.keys(carta.votos)) {
+      if (acertou(carta, pessoa)) pontos.set(pessoa, (pontos.get(pessoa) ?? 0) + 1);
+    }
   }
   return [...pontos].map(([pessoa, p]) => ({ pessoa, pontos: p })).sort((a, b) => b.pontos - a.pontos);
 }
 
-/** O jogo visto por uma pessoa. De quem é cada resolução só sai com a carta aberta. */
-export function visaoDasResolucoes(j: EstadoResolucoes, pessoa: string | null): ResolucoesPublico {
+/** O jogo visto por uma pessoa. De quem é a carta e em quem cada um votou só saem com ela revelada. */
+export function visaoDasResolucoes(j: EstadoResolucoes, pessoa: string | null, agora: number): ResolucoesPublico {
   const linhas = placar(j);
   const maior = linhas[0]?.pontos ?? 0;
-  const naMesa = j.etapa === "revelar" ? j.cartas[j.ordem[j.vez] as number] : undefined;
+  const carta = j.etapa === "votar" || j.etapa === "revelar" ? j.cartas[j.vez] : undefined;
+  const revelada = j.etapa === "revelar";
   return {
     etapa: j.etapa,
-    escreveram: autores(j),
+    escreveram: jogadores(j),
     minhas: pessoa === null ? null : (j.escritas[pessoa] ?? null),
-    jogadores: j.etapa === "escrever" ? [] : autores(j),
-    recebidas: j.cartas
-      .map((c, id) => ({ c, id }))
-      .filter(({ c }) => c.para === pessoa)
-      .map(({ c, id }) => ({ id, texto: c.texto, palpite: c.palpite })),
-    palpitaram: j.palpitaram,
+    jogadores: j.etapa === "escrever" ? [] : jogadores(j),
     naMesa:
-      naMesa === undefined
+      carta === undefined
         ? null
         : {
             numero: j.vez + 1,
-            total: j.ordem.length,
-            texto: naMesa.texto,
-            para: naMesa.para,
-            palpite: naMesa.palpite,
-            aberta: j.aberta,
-            autor: j.aberta ? naMesa.autor : null,
-            acertou: j.aberta ? naMesa.palpite === naMesa.autor : null,
-            minha: naMesa.autor === pessoa,
+            total: j.cartas.length,
+            tipo: carta.tipo,
+            texto: carta.texto,
+            minha: pessoa !== null && carta.autores.includes(pessoa),
+            restaMs: revelada || j.prazo === null ? null : Math.max(0, j.prazo - agora),
+            votaram: Object.keys(carta.votos),
+            meuVoto: pessoa === null ? null : (carta.votos[pessoa] ?? null),
+            autores: revelada ? carta.autores : null,
+            acertaram: revelada ? Object.keys(carta.votos).filter((p) => acertou(carta, p)) : null,
+            votos: revelada ? Object.entries(carta.votos).map(([quem, em]) => ({ pessoa: quem, em })) : null,
           },
     placar: linhas,
     vencedores: j.etapa === "fim" ? (maior > 0 ? linhas.filter((l) => l.pontos === maior).map((l) => l.pessoa) : []) : null,
@@ -181,36 +213,40 @@ export function visaoDasResolucoes(j: EstadoResolucoes, pessoa: string | null): 
 }
 
 const ehTexto = (v: unknown): v is string => typeof v === "string";
+const TIPOS: readonly unknown[] = ["resolucao", "desejo", "palavra"];
 
-/** Confere um jogo lido do disco. Qualquer coisa fora do formato vira "nenhum jogo". */
+/** Confere um jogo lido do disco. Qualquer coisa fora do formato (até um jogo da versão antiga) vira "nenhum jogo". */
 export function lerJogo(bruto: unknown): EstadoResolucoes | null {
   if (typeof bruto !== "object" || bruto === null) return null;
-  const { etapa, escritas, cartas, palpitaram, ordem, vez, aberta } = bruto as Record<string, unknown>;
-  if (etapa !== "escrever" && etapa !== "adivinhar" && etapa !== "revelar" && etapa !== "fim") return null;
+  const { etapa, escritas, cartas, vez, prazo } = bruto as Record<string, unknown>;
+  if (etapa !== "escrever" && etapa !== "votar" && etapa !== "revelar" && etapa !== "fim") return null;
   if (typeof escritas !== "object" || escritas === null || Array.isArray(escritas)) return null;
-  const lidas: Record<string, string[]> = {};
-  for (const [pessoa, textos] of Object.entries(escritas)) {
-    const limpos = textosValidos(textos);
-    if (limpos === null) return null;
-    lidas[pessoa] = limpos;
+  const lidas: Record<string, Escritas> = {};
+  for (const [pessoa, dela] of Object.entries(escritas)) {
+    const limpas = escritasValidas(dela);
+    if (limpas === null) return null;
+    lidas[pessoa] = limpas;
   }
   const gente = Object.keys(lidas);
-  if (!Array.isArray(cartas) || cartas.length !== (etapa === "escrever" ? 0 : gente.length * RESOLUCOES_POR_PESSOA)) {
-    return null;
-  }
+  if (!Array.isArray(cartas)) return null;
+  const esperadas = etapa === "escrever" ? 0 : montar({ ...novoJogo(), escritas: lidas }).flat().length;
+  if (cartas.length !== esperadas) return null;
   const dadas: Carta[] = [];
   for (const c of cartas as unknown[]) {
     if (typeof c !== "object" || c === null) return null;
-    const { autor, texto, para, palpite } = c as Record<string, unknown>;
-    if (!ehTexto(autor) || !ehTexto(texto) || !ehTexto(para)) return null;
-    if (palpite !== null && !ehTexto(palpite)) return null;
-    if (!gente.includes(autor) || !gente.includes(para) || autor === para) return null;
-    dadas.push({ autor, texto, para, palpite });
+    const { tipo, texto, autores, votos } = c as Record<string, unknown>;
+    if (!TIPOS.includes(tipo) || !ehTexto(texto)) return null;
+    if (!Array.isArray(autores) || autores.length === 0 || !autores.every((a) => ehTexto(a) && gente.includes(a))) return null;
+    if (typeof votos !== "object" || votos === null || Array.isArray(votos)) return null;
+    const lidos: Record<string, string> = {};
+    for (const [quem, em] of Object.entries(votos)) {
+      if (!ehTexto(em) || !gente.includes(quem) || !gente.includes(em) || quem === em) return null;
+      if ((autores as string[]).includes(quem)) return null;
+      lidos[quem] = em;
+    }
+    dadas.push({ tipo: tipo as TipoDeCarta, texto, autores: autores as string[], votos: lidos });
   }
-  if (!Array.isArray(palpitaram) || !palpitaram.every((p) => ehTexto(p) && gente.includes(p))) return null;
-  if (!Array.isArray(ordem) || ordem.length !== dadas.length) return null;
-  if (![...ordem].sort((a, b) => Number(a) - Number(b)).every((id, i) => id === i)) return null;
   if (typeof vez !== "number" || !Number.isInteger(vez) || vez < 0 || vez >= Math.max(1, dadas.length)) return null;
-  if (typeof aberta !== "boolean") return null;
-  return { etapa, escritas: lidas, cartas: dadas, palpitaram: palpitaram as string[], ordem: ordem as number[], vez, aberta };
+  if (prazo !== null && !(typeof prazo === "number" && Number.isFinite(prazo))) return null;
+  return { etapa, escritas: lidas, cartas: dadas, vez, prazo };
 }

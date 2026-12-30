@@ -1,7 +1,18 @@
 import { ehAmuleto, ehCor } from "../compartilhado/catalogo";
 import { TAMANHO_DA_RESPOSTA } from "../compartilhado/quiz";
-import { TAMANHO_DA_RESOLUCAO } from "../compartilhado/resolucoes";
+import { TAMANHO_DA_PALAVRA, TAMANHO_DA_RESOLUCAO } from "../compartilhado/resolucoes";
 import type { Acao } from "../compartilhado/tipos";
+
+/** Uma lista curta de frases, cada uma dentro do tamanho. */
+function frases(bruto: unknown): string[] | null {
+  if (!Array.isArray(bruto) || bruto.length > 10) return null;
+  const limpas: string[] = [];
+  for (const t of bruto as unknown[]) {
+    if (typeof t !== "string" || t.trim().length > TAMANHO_DA_RESOLUCAO) return null;
+    limpas.push(t.trim());
+  }
+  return limpas;
+}
 
 /** Confere dados vindos de um celular. Devolve uma Acao limpa, ou null para qualquer outra coisa. */
 export function lerAcao(dados: unknown): Acao | null {
@@ -29,33 +40,21 @@ export function lerAcao(dados: unknown): Acao | null {
     case "quizAvancar":
     case "quizEncerrar":
     case "resolucoesComecar":
-    case "resolucoesDistribuir":
-    case "resolucoesRevelar":
+    case "resolucoesLiberar":
     case "resolucoesAvancar":
     case "resolucoesEncerrar":
       return { tipo: d.tipo };
     case "resolucoesEscrever": {
-      // Aqui só a forma; quantas são e se têm texto, quem confere são as regras do jogo.
-      if (!Array.isArray(d.textos) || d.textos.length > 10) return null;
-      const textos: string[] = [];
-      for (const t of d.textos as unknown[]) {
-        if (typeof t !== "string" || t.trim().length > TAMANHO_DA_RESOLUCAO) return null;
-        textos.push(t.trim());
-      }
-      return { tipo: "resolucoesEscrever", textos };
+      // Aqui só a forma; quantas são, se têm texto e se a palavra é uma só, quem confere são as regras do jogo.
+      const resolucoes = frases(d.resolucoes);
+      const desejos = frases(d.desejos);
+      if (resolucoes === null || desejos === null || typeof d.palavra !== "string") return null;
+      const palavra = d.palavra.trim();
+      if (palavra.length > TAMANHO_DA_PALAVRA) return null;
+      return { tipo: "resolucoesEscrever", resolucoes, desejos, palavra };
     }
-    case "resolucoesPalpitar": {
-      if (typeof d.palpites !== "object" || d.palpites === null || Array.isArray(d.palpites)) return null;
-      const pares = Object.entries(d.palpites as Record<string, unknown>);
-      if (pares.length > 30) return null;
-      const palpites: Record<string, string> = {};
-      for (const [carta, quem] of pares) {
-        if (!/^\d{1,3}$/.test(carta)) return null;
-        if (typeof quem !== "string" || quem.length === 0 || quem.length > 64) return null;
-        palpites[carta] = quem;
-      }
-      return { tipo: "resolucoesPalpitar", palpites };
-    }
+    case "resolucoesVotar":
+      return typeof d.em === "string" && d.em.length > 0 && d.em.length <= 64 ? { tipo: "resolucoesVotar", em: d.em } : null;
     case "quizResponder": {
       if (typeof d.resposta !== "string") return null;
       const resposta = d.resposta.trim();
