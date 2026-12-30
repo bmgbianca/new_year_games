@@ -1,4 +1,4 @@
-/* As brincadeiras do hub. A Retrospectiva já abre as regras; as outras ainda estão "Em preparação". */
+/* As brincadeiras do hub. A Retrospectiva e as Resoluções já abrem as regras; o Cinema ainda está "Em preparação". */
 export interface Jogo {
   id: string;
   icone: string;
@@ -9,14 +9,6 @@ export interface Jogo {
 }
 
 export const JOGOS: Jogo[] = [
-  {
-    id: "bingo",
-    icone: "🎱",
-    cor: "var(--rosa)",
-    titulo: "Bingo da Virada",
-    texto: "Cartelas com desejos para o ano novo no lugar dos números.",
-    meta: ["10 min", "Todos juntos"],
-  },
   {
     id: "retrospectiva",
     icone: "🗓️",

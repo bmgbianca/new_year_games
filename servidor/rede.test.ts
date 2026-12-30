@@ -70,7 +70,6 @@ test.each([
   { tipo: "voar" },
   { tipo: "entrar" },
   { tipo: "entrar", pessoa: 5 },
-  { tipo: "entrar", pessoa: "ana", assumir: "sim" },
   { tipo: "escolherAmuleto", amuleto: "abacaxi" },
   { tipo: "escolherAmuleto" },
   { tipo: "escolherCor", cor: "bege" },
@@ -181,6 +180,9 @@ test("quiz: quem conduz começa e todo celular recebe a pergunta, sem a resposta
     expect(JSON.stringify(visto)).not.toContain("resposta-secreta");
 
     expect(await ana.agir({ tipo: "quizResponder", resposta: "Resposta secreta" })).toEqual({ ok: true });
+    // Responder não revela: a resposta só sai quando quem conduz exibe (ou quando o tempo acaba).
+    expect((await beto.estado((e) => e.quiz?.responderam.length === 1)).quiz).toMatchObject({ etapa: "pergunta", gabarito: null });
+    expect(await ana.agir({ tipo: "quizRevelar" })).toEqual({ ok: true });
     const revelado = await beto.estado((e) => e.quiz?.etapa === "resposta");
     expect(revelado.quiz).toMatchObject({ gabarito: "resposta-secreta", acertaram: ["ana"] });
   } finally {

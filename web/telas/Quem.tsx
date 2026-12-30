@@ -4,7 +4,7 @@ import type { PessoaPublica } from "../../compartilhado/tipos";
 import { Escolha } from "../pecas/Escolha";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
-import { comArtigoNoInicio, souFulano } from "../textos";
+import { comArtigo, comArtigoNoInicio, souFulano } from "../textos";
 import { comTransicao, VIAJANTE } from "../transicao";
 import type { PropsDeTela } from "./tipos";
 
@@ -26,10 +26,11 @@ export function Quem({ estado, agir, mudarLocal }: PropsDeTela) {
   const [tocada, setTocada] = useState<string | null>(null);
   /** A foto da grade que "viaja" até o centro (e de volta) na animação. */
   const [viajante, setViajante] = useState<string | null>(null);
-  const [assumindo, setAssumindo] = useState<string | null>(null);
+  /** A foto de quem já entrou em outro aparelho: tocar nela só explica por que não dá para escolher. */
+  const [ocupada, setOcupada] = useState<string | null>(null);
   // Se outra pessoa entrou no lugar enquanto eu olhava, a seleção deixa de valer.
   const escolhida = estado.pessoas.find((p) => p.id === tocada && !p.entrou) ?? null;
-  const paraAssumir = estado.pessoas.find((p) => p.id === assumindo) ?? null;
+  const jaEntrou = estado.pessoas.find((p) => p.id === ocupada) ?? null;
 
   function escolher(pessoa: string): void {
     flushSync(() => setViajante(pessoa));
@@ -40,9 +41,9 @@ export function Quem({ estado, agir, mudarLocal }: PropsDeTela) {
     void comTransicao(() => setTocada(null)).then(() => setViajante(null));
   }
 
-  function entrar(pessoa: string, assumir: boolean): void {
+  function entrar(pessoa: string): void {
     mudarLocal({ passo: "amuleto", editando: false });
-    void agir(assumir ? { tipo: "entrar", pessoa, assumir: true } : { tipo: "entrar", pessoa });
+    void agir({ tipo: "entrar", pessoa });
   }
 
   return (
@@ -63,7 +64,7 @@ export function Quem({ estado, agir, mudarLocal }: PropsDeTela) {
                 key={p.id}
                 type="button"
                 className={p.entrou ? "rosto ocupado" : "rosto"}
-                onClick={() => (p.entrou ? setAssumindo(p.id) : escolher(p.id))}
+                onClick={() => (p.entrou ? setOcupada(p.id) : escolher(p.id))}
               >
                 <Foto pessoa={p} estilo={p.id === viajante ? VIAJANTE : undefined} />
                 <span>{p.nome}</span>
@@ -83,36 +84,27 @@ export function Quem({ estado, agir, mudarLocal }: PropsDeTela) {
             <Foto pessoa={escolhida} />
           </Escolha>
           <div className="empurra dupla">
-            <button type="button" className="botao" onClick={() => entrar(escolhida.id, false)}>
+            <button type="button" className="botao" onClick={() => entrar(escolhida.id)}>
               {souFulano(escolhida)}
             </button>
             <button type="button" className="botao-leve largo" onClick={voltarAsFotos}>
-              Escolher outra foto
+              Escolher outro jogador
             </button>
           </div>
         </>
       )}
 
-      <Folha aberta={paraAssumir !== null} aoFechar={() => setAssumindo(null)} rotulo="Confirmar quem é você">
-        {paraAssumir && (
+      <Folha aberta={jaEntrou !== null} aoFechar={() => setOcupada(null)} rotulo="Este jogador já entrou">
+        {jaEntrou && (
           <>
-            <h3>É você?</h3>
-            <p>{comArtigoNoInicio(paraAssumir)} já entrou em outro aparelho. É você?</p>
-            <div className="acoes">
-              <button
-                type="button"
-                className="botao"
-                onClick={() => {
-                  setAssumindo(null);
-                  entrar(paraAssumir.id, true);
-                }}
-              >
-                Sou eu
-              </button>
-              <button type="button" className="botao-leve largo" onClick={() => setAssumindo(null)}>
-                Não
-              </button>
-            </div>
+            <h3>{comArtigoNoInicio(jaEntrou)} já entrou</h3>
+            <p>
+              Cada jogador fica em um celular só. Para entrar como {comArtigo(jaEntrou)} aqui, primeiro é preciso sair
+              no outro celular, em “Sair e voltar às fotos”.
+            </p>
+            <button type="button" className="botao" onClick={() => setOcupada(null)}>
+              Entendi
+            </button>
           </>
         )}
       </Folha>

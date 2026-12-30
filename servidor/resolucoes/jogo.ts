@@ -180,10 +180,16 @@ function placar(j: EstadoResolucoes): LinhaDoPlacar[] {
   return [...pontos].map(([pessoa, p]) => ({ pessoa, pontos: p })).sort((a, b) => b.pontos - a.pontos);
 }
 
+/** Quem tem mais pontos. Se ninguém acertou nenhum voto, ninguém ganha. */
+export function vencedores(j: EstadoResolucoes): string[] {
+  const linhas = placar(j);
+  const maior = linhas[0]?.pontos ?? 0;
+  return maior > 0 ? linhas.filter((l) => l.pontos === maior).map((l) => l.pessoa) : [];
+}
+
 /** O jogo visto por uma pessoa. De quem é a carta e em quem cada um votou só saem com ela revelada. */
 export function visaoDasResolucoes(j: EstadoResolucoes, pessoa: string | null, agora: number): ResolucoesPublico {
   const linhas = placar(j);
-  const maior = linhas[0]?.pontos ?? 0;
   const carta = j.etapa === "votar" || j.etapa === "revelar" ? j.cartas[j.vez] : undefined;
   const revelada = j.etapa === "revelar";
   return {
@@ -208,7 +214,7 @@ export function visaoDasResolucoes(j: EstadoResolucoes, pessoa: string | null, a
             votos: revelada ? Object.entries(carta.votos).map(([quem, em]) => ({ pessoa: quem, em })) : null,
           },
     placar: linhas,
-    vencedores: j.etapa === "fim" ? (maior > 0 ? linhas.filter((l) => l.pontos === maior).map((l) => l.pessoa) : []) : null,
+    vencedores: j.etapa === "fim" ? vencedores(j) : null,
   };
 }
 

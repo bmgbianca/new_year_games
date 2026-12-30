@@ -1,8 +1,9 @@
-import type { Acao, AmuletoId, CorId, EstadoPublico, Fase, Motivo, Participante } from "../compartilhado/tipos";
+import type { Acao, AmuletoId, Campeoes, CorId, EstadoPublico, Fase, Motivo, Participante } from "../compartilhado/tipos";
 import { TEMPO_POR_PERGUNTA_MS } from "../compartilhado/quiz";
 import {
   avancar,
   comPrazo,
+  lideres,
   novaPartida,
   responder,
   respostaValida,
@@ -23,6 +24,7 @@ import {
   novoJogo,
   revelar as revelarCarta,
   tempoEsgotado as votacaoEsgotada,
+  vencedores as vencedoresDasResolucoes,
   visaoDasResolucoes,
   votar,
   type EstadoResolucoes,
@@ -45,12 +47,14 @@ export interface EstadoFesta {
   quiz: EstadoQuiz | null;
   /** "De quem é a resolução?" em andamento (só com as brincadeiras abertas), ou null. */
   resolucoes: EstadoResolucoes | null;
+  /** Quem ganhou cada brincadeira que chegou ao resultado. Só "recomeçar" apaga. */
+  campeoes: Campeoes;
 }
 
 export type Resultado = { ok: true; estado: EstadoFesta } | { ok: false; motivo: Motivo };
 
 export function estadoInicial(): EstadoFesta {
-  return { fase: "sala", lugares: {}, quiz: null, resolucoes: null };
+  return { fase: "sala", lugares: {}, quiz: null, resolucoes: null, campeoes: {} };
 }
 
 export function pessoaDaSessao(estado: EstadoFesta, sessao: string): string | null {
@@ -106,11 +110,9 @@ export function aplicar(
       if (!participantes.some((p) => p.id === acao.pessoa)) return falha("pessoa-desconhecida");
       if (eu === acao.pessoa) return certo(estado);
       if (travado) return falha("hub-aberto");
-      const ocupante = estado.lugares[acao.pessoa];
-      if (ocupante !== undefined && acao.assumir !== true) return falha("ocupado");
-      const novo: Lugar = ocupante
-        ? { ...ocupante, sessao }
-        : { sessao, amuleto: null, cor: null, pronta: false };
+      // Um lugar, um aparelho: quem já entrou só é escolhida em outro depois de sair do primeiro.
+      if (estado.lugares[acao.pessoa] !== undefined) return falha("ocupado");
+      const novo: Lugar = { sessao, amuleto: null, cor: null, pronta: false };
       return certo({ ...estado, lugares: { ...semLugar(estado.lugares, eu), [acao.pessoa]: novo } });
     }
 
@@ -160,12 +162,9 @@ export function aplicar(
       if (tempoEsgotado(estado.quiz, agora)) return falha("quiz-fechado");
       const pergunta = estado.quiz.perguntas[estado.quiz.rodada];
       if (pergunta === undefined || !respostaValida(pergunta, acao.resposta)) return falha("acao-invalida");
-      let quiz = responder(estado.quiz, eu as string, acao.resposta);
-      if (quiz === null) return falha("quiz-fechado");
-      // Quando todo mundo que está pronto já respondeu, a resposta certa aparece sozinha.
-      const jogando = Object.keys(estado.lugares).filter((p) => estado.lugares[p]?.pronta);
-      if (todosResponderam(quiz, jogando)) quiz = revelar(quiz) ?? quiz;
-      return certo({ ...estado, quiz });
+      // Responder não revela nada: enquanto a pergunta está aberta, dá para trocar a resposta.
+      const quiz = responder(estado.quiz, eu as string, acao.resposta);
+      return quiz === null ? falha("quiz-fechado") : certo({ ...estado, quiz });
     }
 
     case "quizComecar":
@@ -189,8 +188,18 @@ export function aplicar(
         const validado = validar(estado.quiz, acao.pessoa, acao.vale);
         return validado === null ? falha("quiz-fechado") : certo({ ...estado, quiz: validado });
       }
-      const quiz = acao.tipo === "quizRevelar" ? revelar(estado.quiz) : avancar(estado.quiz);
-      return quiz === null ? falha("quiz-fechado") : certo({ ...estado, quiz: comPrazo(quiz, agora, tempoMs) });
+      if (acao.tipo === "quizRevelar") {
+        const revelada = revelar(estado.quiz);
+        if (revelada === null) return falha("quiz-fechado");
+        // Antes de o tempo acabar, a resposta só é exibida com todo mundo que está pronto tendo respondido.
+        const jogando = Object.keys(estado.lugares).filter((p) => estado.lugares[p]?.pronta);
+        return todosResponderam(estado.quiz, jogando) ? certo({ ...estado, quiz: revelada }) : falha("faltam-respostas");
+      }
+      const quiz = avancar(estado.quiz);
+      if (quiz === null) return falha("quiz-fechado");
+      // Chegou ao resultado: quem ganhou fica guardado para o painel de brincadeiras.
+      const campeoes = quiz.etapa === "fim" ? { ...estado.campeoes, retrospectiva: lideres(quiz) } : estado.campeoes;
+      return certo({ ...estado, campeoes, quiz: comPrazo(quiz, agora, tempoMs) });
     }
 
     case "resolucoesEscrever":
@@ -235,8 +244,11 @@ export function aplicar(
       }
       const seguinte = avancarResolucoes(jogo);
       if (seguinte === null) return falha("resolucoes-fechadas");
+      // Chegou ao resultado: quem ganhou fica guardado para o painel de brincadeiras.
+      const campeoes =
+        seguinte.etapa === "fim" ? { ...estado.campeoes, resolucoes: vencedoresDasResolucoes(seguinte) } : estado.campeoes;
       // A carta seguinte abre com o tempo cheio.
-      return certo({ ...estado, resolucoes: comPrazoDeVoto(seguinte, agora, tempoDeVotoMs) });
+      return certo({ ...estado, campeoes, resolucoes: comPrazoDeVoto(seguinte, agora, tempoDeVotoMs) });
     }
   }
 }
@@ -273,6 +285,7 @@ export function visaoPublica(
   return {
     fase: estado.fase,
     voce,
+    campeoes: estado.campeoes,
     quiz: estado.quiz === null ? null : visaoDoQuiz(estado.quiz, voce, agora),
     resolucoes: estado.resolucoes === null ? null : visaoDasResolucoes(estado.resolucoes, voce, agora),
     pessoas: participantes.map((p) => {

@@ -77,14 +77,23 @@ test("servidor cai: fica reconectando sem perder o estado nem a chave", async ()
   expect(guardas.local.getItem("virada.chave")).toBe(CHAVE);
 });
 
-test("outro aparelho assume o lugar: este recebe voce nulo", async () => {
+test("outro aparelho não toma o lugar: este continua sendo a pessoa", async () => {
   const { s, festa } = await cenario(`#k=${CHAVE}`);
   await quando(festa, (x) => x.situacao === "ligada");
   await festa.agir({ tipo: "entrar", pessoa: "ana" });
   const outro = celular(s.url, "outro-aparelho");
-  await outro.agir({ tipo: "entrar", pessoa: "ana", assumir: true });
-  await quando(festa, (x) => x.estado?.voce === null && x.estado.pessoas[0].entrou);
+  expect(await outro.agir({ tipo: "entrar", pessoa: "ana" })).toEqual({ ok: false, motivo: "ocupado" });
+  expect((await quando(festa, (x) => x.estado?.voce === "ana")).estado?.voce).toBe("ana");
   outro.fechar();
+});
+
+test("a festa recomeça e o lugar some: este recebe voce nulo", async () => {
+  const { festa } = await cenario(`#k=${CHAVE}`);
+  await quando(festa, (x) => x.situacao === "ligada");
+  await festa.agir({ tipo: "entrar", pessoa: "ana" });
+  await quando(festa, (x) => x.estado?.voce === "ana");
+  await festa.agir({ tipo: "recomecar" });
+  await quando(festa, (x) => x.estado?.voce === null && !x.estado.pessoas[0].entrou);
 });
 
 test("o pedido do cookie das fotos trava (Wi-Fi ruim): a conexão ao vivo liga mesmo assim", async () => {

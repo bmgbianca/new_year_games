@@ -43,23 +43,29 @@ describe("lugares", () => {
   test("pessoa desconhecida", () =>
     expect(motivo(estadoInicial(), "s1", { tipo: "entrar", pessoa: "zeca" })).toBe("pessoa-desconhecida"));
 
-  test("lugar ocupado sem assumir", () =>
+  test("lugar ocupado: outro aparelho não entra", () =>
     expect(motivo(comAnaPronta, "s2", { tipo: "entrar", pessoa: "ana" })).toBe("ocupado"));
 
-  test("com o hub aberto, quem está pronta não entra como outra pessoa", () =>
-    expect(motivo(comHubAberto, "s1", { tipo: "entrar", pessoa: "beto" })).toBe("hub-aberto"));
+  test("nem pedindo para assumir: o lugar continua com o primeiro aparelho", () => {
+    const pedido = { tipo: "entrar", pessoa: "ana", assumir: true } as Acao;
+    expect(motivo(comAnaPronta, "s2", pedido)).toBe("ocupado");
+    expect(motivo(comHubAberto, "s2", pedido)).toBe("ocupado");
+  });
 
-  test("assumir mantém o avatar e tira o aparelho antigo", () => {
-    const e = seguir([["s2", { tipo: "entrar", pessoa: "ana", assumir: true }]], comAnaPronta);
-    expect(e.lugares.ana).toEqual({ ...comAnaPronta.lugares.ana, sessao: "s2" });
+  test("só depois que o primeiro aparelho sai é que outro entra no lugar", () => {
+    const e = seguir(
+      [
+        ["s1", { tipo: "desfazer" }],
+        ["s2", { tipo: "entrar", pessoa: "ana" }],
+      ],
+      comHubAberto,
+    );
+    expect(pessoaDaSessao(e, "s2")).toBe("ana");
     expect(pessoaDaSessao(e, "s1")).toBeNull();
   });
 
-  test("assumir funciona mesmo com o hub aberto", () => {
-    const e = seguir([["s2", { tipo: "entrar", pessoa: "ana", assumir: true }]], comHubAberto);
-    expect(pessoaDaSessao(e, "s2")).toBe("ana");
-    expect(e.fase).toBe("hub");
-  });
+  test("com o hub aberto, quem está pronta não entra como outra pessoa", () =>
+    expect(motivo(comHubAberto, "s1", { tipo: "entrar", pessoa: "beto" })).toBe("hub-aberto"));
 
   test("entrar de novo na mesma pessoa não muda nada", () =>
     expect(seguir([["s1", { tipo: "entrar", pessoa: "ana" }]], comAnaPronta)).toEqual(comAnaPronta));
@@ -197,10 +203,12 @@ describe("conduzir", () => {
   test("recomeçar devolve o estado inicial", () =>
     expect(seguir([["s1", { tipo: "recomecar" }]], comHubAberto)).toEqual(estadoInicial()));
 
-  test("quem conduz assume em outro aparelho e continua conduzindo", () => {
+  test("quem conduz só muda de aparelho saindo do primeiro, e continua conduzindo no novo", () => {
+    expect(motivo(comHubAberto, "s2", { tipo: "entrar", pessoa: "ana" })).toBe("ocupado");
     const e = seguir(
       [
-        ["s2", { tipo: "entrar", pessoa: "ana", assumir: true }],
+        ["s1", { tipo: "desfazer" }],
+        ["s2", { tipo: "entrar", pessoa: "ana" }],
         ["s2", { tipo: "fecharHub" }],
       ],
       comHubAberto,
@@ -269,6 +277,9 @@ describe("quiz", () => {
     return r.ok ? null : r.motivo;
   };
   const jogando = depois(doisNoHub, [["s1", { tipo: "quizComecar" }]]);
+  /** O tempo da pergunta aberta acaba: é o jeito de a resposta aparecer sem ninguém ter respondido. */
+  const esgotar = (estado: EstadoFesta): EstadoFesta => esgotarTempo(estado, estado.quiz?.prazo as number);
+  const AVANCAR: Passo = ["s1", { tipo: "quizAvancar" }];
 
   test("a festa começa sem partida nenhuma", () => {
     expect(estadoInicial().quiz).toBeNull();
@@ -291,22 +302,24 @@ describe("quiz", () => {
 
   test("com uma partida em andamento não se começa outra; depois do fim, sim", () => {
     expect(recusa(jogando, "s1", { tipo: "quizComecar" })).toBe("quiz-fechado");
-    const noFim = depois(jogando, [
-      ["s1", { tipo: "quizRevelar" }],
-      ["s1", { tipo: "quizAvancar" }],
-      ["s1", { tipo: "quizRevelar" }],
-      ["s1", { tipo: "quizAvancar" }],
-    ]);
+    const noFim = depois(esgotar(depois(esgotar(jogando), [AVANCAR])), [AVANCAR]);
     expect(noFim.quiz?.etapa).toBe("fim");
     expect(depois(noFim, [["s1", { tipo: "quizComecar" }]]).quiz?.etapa).toBe("pergunta");
   });
 
-  test("quando todos os prontos respondem, a resposta aparece sozinha", () => {
-    const um = depois(jogando, [["s2", { tipo: "quizResponder", resposta: "3" }]]);
-    expect(um.quiz?.etapa).toBe("pergunta");
-    const todos = depois(um, [["s1", { tipo: "quizResponder", resposta: "4" }]]);
-    expect(todos.quiz?.etapa).toBe("resposta");
-    expect(visaoPublica(todos, "s1", new Set(), P).quiz).toMatchObject({ gabarito: "Março", acertaram: ["beto"] });
+  test("mesmo com todos tendo respondido, a resposta não aparece sozinha: dá tempo de trocar", () => {
+    const todos = depois(jogando, [
+      ["s2", { tipo: "quizResponder", resposta: "4" }],
+      ["s1", { tipo: "quizResponder", resposta: "4" }],
+    ]);
+    expect(visaoPublica(todos, "s1", new Set(), P).quiz).toMatchObject({ etapa: "pergunta", gabarito: null });
+    const trocada = depois(todos, [["s2", { tipo: "quizResponder", resposta: "3" }]]);
+    expect(visaoPublica(trocada, "s2", new Set(), P).quiz).toMatchObject({ etapa: "pergunta", minhaResposta: "3" });
+    expect(visaoPublica(esgotar(trocada), "s1", new Set(), P).quiz).toMatchObject({
+      etapa: "resposta",
+      gabarito: "Março",
+      acertaram: ["beto"],
+    });
   });
 
   test("resposta fora do formato da pergunta, sem partida ou de quem não está pronto", () => {
@@ -317,10 +330,16 @@ describe("quiz", () => {
     expect(recusa(comCaio, "s3", { tipo: "quizResponder", resposta: "3" })).toBe("avatar-incompleto");
   });
 
-  test("quem conduz pode mostrar a resposta sem esperar todo mundo, e passar para a próxima", () => {
+  test("quem conduz exibe a resposta, mas só depois que todos os prontos responderam", () => {
     expect(recusa(jogando, "s2", { tipo: "quizRevelar" })).toBe("so-quem-conduz");
-    const revelada = depois(jogando, [["s1", { tipo: "quizRevelar" }]]);
+    expect(recusa(jogando, "s1", { tipo: "quizRevelar" })).toBe("faltam-respostas");
+    const um = depois(jogando, [["s1", { tipo: "quizResponder", resposta: "4" }]]);
+    expect(recusa(um, "s1", { tipo: "quizRevelar" })).toBe("faltam-respostas");
+    const todos = depois(um, [["s2", { tipo: "quizResponder", resposta: "3" }]]);
+    expect(recusa(todos, "s2", { tipo: "quizRevelar" })).toBe("so-quem-conduz");
+    const revelada = depois(todos, [["s1", { tipo: "quizRevelar" }]]);
     expect(revelada.quiz?.etapa).toBe("resposta");
+    expect(visaoPublica(revelada, "s1", new Set(), P).quiz).toMatchObject({ gabarito: "Março", acertaram: ["beto"] });
     expect(recusa(revelada, "s2", { tipo: "quizAvancar" })).toBe("so-quem-conduz");
     expect(recusa(revelada, "s1", { tipo: "quizRevelar" })).toBe("quiz-fechado");
     const segunda = depois(revelada, [["s1", { tipo: "quizAvancar" }]]);
@@ -337,13 +356,10 @@ describe("quiz", () => {
   test("cada pergunta abre com 30 segundos, e o celular recebe quanto falta", () => {
     expect(jogando.quiz?.prazo).toBe(31_000);
     expect(visaoPublica(jogando, "s2", new Set(), P, 11_000).quiz?.restaMs).toBe(20_000);
-    const segunda = depois(jogando, [
-      ["s1", { tipo: "quizRevelar" }],
-      ["s1", { tipo: "quizAvancar" }],
-    ]);
+    const segunda = depois(esgotar(jogando), [AVANCAR]);
     expect(segunda.quiz?.prazo).toBe(31_000);
     const maisTarde = aplicar(
-      depois(jogando, [["s1", { tipo: "quizRevelar" }]]),
+      esgotar(jogando),
       "s1",
       { tipo: "quizAvancar" },
       P,
@@ -373,7 +389,7 @@ describe("quiz", () => {
 
   test("sem partida, ou com a resposta já revelada, o relógio não muda nada", () => {
     expect(esgotarTempo(doisNoHub, 99_000)).toBe(doisNoHub);
-    const revelada = depois(jogando, [["s1", { tipo: "quizRevelar" }]]);
+    const revelada = esgotar(jogando);
     expect(esgotarTempo(revelada, 99_000)).toBe(revelada);
   });
 
@@ -384,10 +400,11 @@ describe("quiz", () => {
     ];
     const comecada = agir(doisNoHub, "s1", { tipo: "quizComecar" }, DIGITADAS);
     if (!comecada.ok) throw new Error("a partida de teste não começou");
-    /** A Ana acertou, o app recusou a resposta do Beto, e com as duas respostas a rodada revelou sozinha. */
+    /** A Ana acertou, o app recusou a resposta do Beto, e a Ana (que conduz) exibiu a resposta. */
     const revelada = depois(comecada.estado, [
       ["s1", { tipo: "quizResponder", resposta: "o agente secreto" }],
       ["s2", { tipo: "quizResponder", resposta: "agente secreto do Wagner Moura" }],
+      ["s1", { tipo: "quizRevelar" }],
     ]);
     const validar: Acao = { tipo: "quizValidar", pessoa: "beto", vale: true };
 
@@ -410,6 +427,73 @@ describe("quiz", () => {
       expect(recusa(revelada, "s1", { tipo: "quizValidar", pessoa: "caio", vale: true })).toBe("quiz-fechado");
       expect(recusa(doisNoHub, "s1", validar)).toBe("quiz-fechado");
     });
+  });
+});
+
+describe("vencedores no painel de brincadeiras", () => {
+  const PERGUNTAS = [
+    { tipo: "mes" as const, texto: "Quando foi?", imagem: null, opcoes: null, respostas: ["3"] },
+    { tipo: "opcoes" as const, texto: "Quem foi?", imagem: null, opcoes: ["Ana", "Beto"], respostas: ["Beto"] },
+  ];
+  const doisNoHub = seguir(
+    [
+      ["s2", { tipo: "escolherAmuleto", amuleto: "uva" }],
+      ["s2", { tipo: "escolherCor", cor: "azul" }],
+      ["s2", { tipo: "confirmar" }],
+      ["s1", { tipo: "abrirHub" }],
+    ],
+    comAnaEBeto,
+  );
+  const depois = (estado: EstadoFesta, passos: Passo[]): EstadoFesta =>
+    passos.reduce((e, [sessao, acao]) => {
+      const r = aplicar(e, sessao, acao, P, { sorteadas: PERGUNTAS, agora: 1_000 });
+      if (!r.ok) throw new Error(`${acao.tipo} falhou: ${r.motivo}`);
+      return r.estado;
+    }, estado);
+  /** Uma partida inteira do quiz: o Beto acerta a primeira, ninguém acerta a segunda. */
+  const ateOFim: Passo[] = [
+    ["s1", { tipo: "quizComecar" }],
+    ["s1", { tipo: "quizResponder", resposta: "4" }],
+    ["s2", { tipo: "quizResponder", resposta: "3" }],
+    ["s1", { tipo: "quizRevelar" }],
+    ["s1", { tipo: "quizAvancar" }],
+    ["s1", { tipo: "quizResponder", resposta: "Ana" }],
+    ["s2", { tipo: "quizResponder", resposta: "Ana" }],
+    ["s1", { tipo: "quizRevelar" }],
+  ];
+  const ver = (e: EstadoFesta) => visaoPublica(e, "s2", new Set(), P).campeoes;
+
+  test("a festa começa sem vencedor nenhum", () => {
+    expect(estadoInicial().campeoes).toEqual({});
+    expect(ver(doisNoHub)).toEqual({});
+  });
+
+  test("antes do resultado ninguém aparece como vencedor", () =>
+    expect(ver(depois(doisNoHub, ateOFim))).toEqual({}));
+
+  test("chegando ao resultado do quiz, quem ganhou fica guardado, e continua lá de volta às brincadeiras", () => {
+    const noFim = depois(doisNoHub, [...ateOFim, ["s1", { tipo: "quizAvancar" }]]);
+    expect(noFim.quiz?.etapa).toBe("fim");
+    expect(ver(noFim)).toEqual({ retrospectiva: ["beto"] });
+    const noPainel = depois(noFim, [["s1", { tipo: "quizEncerrar" }]]);
+    expect(noPainel.quiz).toBeNull();
+    expect(ver(noPainel)).toEqual({ retrospectiva: ["beto"] });
+    expect(ver(depois(noPainel, [["s1", { tipo: "fecharHub" }]]))).toEqual({ retrospectiva: ["beto"] });
+  });
+
+  test("partida encerrada antes do resultado não tem vencedor, e não apaga o da partida anterior", () => {
+    expect(ver(depois(doisNoHub, [...ateOFim, ["s1", { tipo: "quizEncerrar" }]]))).toEqual({});
+    const jogada = depois(doisNoHub, [...ateOFim, ["s1", { tipo: "quizAvancar" }], ["s1", { tipo: "quizEncerrar" }]]);
+    const outraPelaMetade = depois(jogada, [
+      ["s1", { tipo: "quizComecar" }],
+      ["s1", { tipo: "quizEncerrar" }],
+    ]);
+    expect(ver(outraPelaMetade)).toEqual({ retrospectiva: ["beto"] });
+  });
+
+  test("recomeçar a festa apaga os vencedores", () => {
+    const noFim = depois(doisNoHub, [...ateOFim, ["s1", { tipo: "quizAvancar" }]]);
+    expect(depois(noFim, [["s1", { tipo: "recomecar" }]]).campeoes).toEqual({});
   });
 });
 
@@ -569,6 +653,10 @@ describe("resoluções", () => {
       { pessoa: "caio", pontos: 14 },
     ]);
     expect(ver(fim, "s2")?.vencedores).toEqual(["ana", "beto", "caio"]);
+    expect(fim.campeoes).toEqual({ resolucoes: ["ana", "beto", "caio"] });
+    expect(visaoPublica(fim, "s2", new Set(), P).campeoes).toEqual({ resolucoes: ["ana", "beto", "caio"] });
+    expect(seguir([["s1", { tipo: "resolucoesEncerrar" }]], fim).campeoes).toEqual({ resolucoes: ["ana", "beto", "caio"] });
+    expect(e.campeoes).toEqual({});
   });
 
   test("encerrar, ou voltar todos para a sala, acaba com a brincadeira", () => {

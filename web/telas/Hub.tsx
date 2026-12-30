@@ -4,7 +4,8 @@ import { JOGOS, type Jogo } from "../jogos";
 import { Contagem } from "../pecas/Contagem";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
-import { comArtigo, deFulano } from "../textos";
+import type { Brincadeira } from "../../compartilhado/tipos";
+import { comArtigo, deFulano, quemGanhou } from "../textos";
 import { QuizRegras } from "./QuizRegras";
 import { ResolucoesRegras } from "./ResolucoesRegras";
 import { ListaDaSala } from "./Sala";
@@ -22,6 +23,12 @@ export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { ao
   if (regras === "retrospectiva") return <QuizRegras estado={estado} agir={agir} aoVoltar={() => setRegras(null)} />;
   if (regras === "resolucoes") return <ResolucoesRegras estado={estado} agir={agir} aoVoltar={() => setRegras(null)} />;
   const prontas = estado.pessoas.filter((p) => p.pronta);
+  /** Quem ganhou a brincadeira, se ela já foi jogada até o resultado. */
+  const resultado = (id: string): string | null => {
+    const ids = estado.campeoes[id as Brincadeira];
+    if (ids === undefined) return null;
+    return quemGanhou(estado.pessoas.filter((p) => ids.includes(p.id)));
+  };
 
   return (
     <main className="tela">
@@ -61,7 +68,7 @@ export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { ao
           <button
             key={j.id}
             type="button"
-            className="jogo"
+            className={resultado(j.id) === null ? "jogo" : "jogo jogada"}
             style={{ "--cor": j.cor } as CSSProperties}
             onClick={() => (j.id === "retrospectiva" || j.id === "resolucoes" ? setRegras(j.id) : setJogo(j))}
           >
@@ -76,6 +83,11 @@ export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { ao
                   <span key={m}>{m}</span>
                 ))}
               </span>
+              {resultado(j.id) !== null && (
+                <span className="venceu">
+                  <span aria-hidden="true">🏆</span> {resultado(j.id)}
+                </span>
+              )}
             </span>
           </button>
         ))}

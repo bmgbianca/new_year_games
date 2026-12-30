@@ -15,6 +15,7 @@ const P: Participante[] = [
 const comHubAberto: EstadoFesta = {
   quiz: null,
   resolucoes: null,
+  campeoes: {},
   fase: "hub",
   lugares: {
     ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true },
@@ -79,6 +80,7 @@ test("descarta o que não vale e mantém o resto", () => {
   expect(carregar(arq, P)).toEqual({
     quiz: null,
     resolucoes: null,
+    campeoes: {},
     fase: "sala",
     lugares: { ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true } },
   });
@@ -138,4 +140,22 @@ test("a brincadeira das resoluções sobrevive a um reinício, e some com a sala
   expect(carregar(arq, P).resolucoes).toBeNull();
   writeFileSync(arq, JSON.stringify({ ...comHubAberto, resolucoes: { etapa: "escrever" } }));
   expect(carregar(arq, P).resolucoes).toBeNull();
+});
+
+test("os vencedores das brincadeiras sobrevivem a um reinício, até com a sala fechada", () => {
+  const comVencedores: EstadoFesta = { ...comHubAberto, campeoes: { retrospectiva: ["beto"], resolucoes: [] } };
+  salvar(arq, comVencedores);
+  expect(carregar(arq, P).campeoes).toEqual({ retrospectiva: ["beto"], resolucoes: [] });
+  salvar(arq, { ...comVencedores, fase: "sala" });
+  expect(carregar(arq, P).campeoes).toEqual({ retrospectiva: ["beto"], resolucoes: [] });
+});
+
+test("vencedores gravados fora do formato são descartados, e arquivo antigo carrega sem eles", () => {
+  writeFileSync(
+    arq,
+    JSON.stringify({ ...comHubAberto, campeoes: { retrospectiva: ["beto", "zeca", 7], bingo: ["ana"], resolucoes: "ana" } }),
+  );
+  expect(carregar(arq, P).campeoes).toEqual({ retrospectiva: ["beto"] });
+  writeFileSync(arq, JSON.stringify({ fase: "hub", lugares: {}, quiz: null, resolucoes: null }));
+  expect(carregar(arq, P).campeoes).toEqual({});
 });

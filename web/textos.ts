@@ -24,3 +24,11 @@ export function juntar(nomes: string[]): string {
   if (nomes.length <= 1) return nomes[0] ?? "";
   return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
 }
+
+/** A linha do painel de brincadeiras para uma brincadeira já terminada. */
+export function quemGanhou(vencedores: Nomeada[]): string {
+  const primeiro = vencedores[0];
+  if (primeiro === undefined) return "Terminou sem vencedor";
+  if (vencedores.length === 1) return `${comArtigoNoInicio(primeiro)} ganhou!`;
+  return `Empate: ${juntar(vencedores.map(comArtigo))}`;
+}

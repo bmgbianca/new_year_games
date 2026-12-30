@@ -21,10 +21,7 @@ export function lerAcao(dados: unknown): Acao | null {
   switch (d.tipo) {
     case "entrar": {
       if (typeof d.pessoa !== "string" || d.pessoa.length === 0 || d.pessoa.length > 64) return null;
-      if (d.assumir !== undefined && typeof d.assumir !== "boolean") return null;
-      return d.assumir === true
-        ? { tipo: "entrar", pessoa: d.pessoa, assumir: true }
-        : { tipo: "entrar", pessoa: d.pessoa };
+      return { tipo: "entrar", pessoa: d.pessoa };
     }
     case "escolherAmuleto":
       return ehAmuleto(d.amuleto) ? { tipo: "escolherAmuleto", amuleto: d.amuleto } : null;

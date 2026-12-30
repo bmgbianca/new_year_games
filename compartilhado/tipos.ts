@@ -18,8 +18,16 @@ export interface Participante {
 
 export type Fase = "sala" | "hub";
 
+/** As brincadeiras que têm resultado guardado. */
+export type Brincadeira = "retrospectiva" | "resolucoes";
+export const BRINCADEIRAS: readonly Brincadeira[] = ["retrospectiva", "resolucoes"];
+
+/** Quem ganhou cada brincadeira já jogada até o resultado (ids). Lista vazia: terminou sem vencedor. */
+export type Campeoes = Partial<Record<Brincadeira, string[]>>;
+
 export type Acao =
-  | { tipo: "entrar"; pessoa: string; assumir?: boolean }
+  /** Só entra em lugar livre: para mudar de aparelho, a pessoa sai do primeiro ("desfazer"). */
+  | { tipo: "entrar"; pessoa: string }
   | { tipo: "escolherAmuleto"; amuleto: AmuletoId }
   | { tipo: "escolherCor"; cor: CorId }
   | { tipo: "confirmar" }
@@ -27,7 +35,10 @@ export type Acao =
   | { tipo: "abrirHub" }
   | { tipo: "fecharHub" }
   | { tipo: "recomecar" }
-  /** O quiz (Retrospectiva 2026). Começar, mostrar a resposta, avançar e encerrar são de quem conduz. */
+  /**
+   * O quiz (Retrospectiva 2026). Começar, exibir a resposta (só com todos tendo respondido), avançar
+   * e encerrar são de quem conduz.
+   */
   | { tipo: "quizComecar" }
   | { tipo: "quizResponder"; resposta: string }
   | { tipo: "quizRevelar" }
@@ -57,6 +68,8 @@ export type Motivo =
   | "sem-perguntas"
   /** Não há partida, ou ela não está na etapa que a ação pede. */
   | "quiz-fechado"
+  /** Ainda falta alguém responder: a resposta só é exibida antes do tempo com todos tendo respondido. */
+  | "faltam-respostas"
   /** A brincadeira das resoluções não está aberta, ou não está na etapa que a ação pede. */
   | "resolucoes-fechadas"
   /** Menos de duas pessoas escreveram: não há em quem votar. */
@@ -88,4 +101,6 @@ export interface EstadoPublico {
   quiz: QuizPublico | null;
   /** "De quem é a resolução?" em andamento, ou null. */
   resolucoes: ResolucoesPublico | null;
+  /** Quem ganhou cada brincadeira já terminada, para o painel de brincadeiras. */
+  campeoes: Campeoes;
 }

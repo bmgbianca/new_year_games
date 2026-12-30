@@ -39,5 +39,5 @@ ligarRede(http, {
   },
 });
 http.listen(ambiente.porta, "0.0.0.0", () => {
-  console.log(`Virada 2027 no ar na porta ${ambiente.porta}`);
+  console.log(`Viradapp no ar na porta ${ambiente.porta}`);
 });

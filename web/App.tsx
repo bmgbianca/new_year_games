@@ -59,6 +59,7 @@ export function App() {
     if (resposta.ok && acao.tipo === "confirmar") confete.current?.festejar();
     if (!resposta.ok && resposta.motivo === "sem-conexao") setAviso("Sem conexão. Tente de novo.");
     if (!resposta.ok && resposta.motivo === "ocupado") setAviso("Esse lugar acabou de ser ocupado.");
+    if (!resposta.ok && resposta.motivo === "faltam-respostas") setAviso("Ainda falta alguém responder.");
     if (!resposta.ok && resposta.motivo === "sem-perguntas") setAviso("O quiz ainda não tem perguntas.");
     if (!resposta.ok && resposta.motivo === "faltam-autores") setAviso("Precisa de pelo menos duas pessoas com as resoluções entregues.");
     return resposta;

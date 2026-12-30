@@ -71,3 +71,9 @@ test("resoluções: votar leva em quem (id de pessoa)", () => {
   expect(lerAcao({ tipo: "resolucoesVotar", em: 3 })).toBeNull();
   expect(lerAcao({ tipo: "resolucoesVotar", em: "x".repeat(65) })).toBeNull();
 });
+
+test("entrar: só a pessoa conta; um pedido para assumir o lugar de outro aparelho é ignorado", () => {
+  expect(lerAcao({ tipo: "entrar", pessoa: "ana" })).toEqual({ tipo: "entrar", pessoa: "ana" });
+  expect(lerAcao({ tipo: "entrar", pessoa: "ana", assumir: true })).toEqual({ tipo: "entrar", pessoa: "ana" });
+  expect(lerAcao({ tipo: "entrar", pessoa: "ana", assumir: "sim" })).toEqual({ tipo: "entrar", pessoa: "ana" });
+});

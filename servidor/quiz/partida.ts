@@ -120,7 +120,8 @@ function placar(q: EstadoQuiz): LinhaDoPlacar[] {
   return [...pontos].map(([pessoa, p]) => ({ pessoa, pontos: p })).sort((a, b) => b.pontos - a.pontos);
 }
 
-function lideres(q: EstadoQuiz): string[] {
+/** Quem está na frente: no resultado, são os vencedores (mais de um = empate). */
+export function lideres(q: EstadoQuiz): string[] {
   const linhas = placar(q);
   return linhas.filter((l) => l.pontos === linhas[0]?.pontos).map((l) => l.pessoa);
 }

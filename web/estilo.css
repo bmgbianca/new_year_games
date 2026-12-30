@@ -131,7 +131,8 @@ h1, h2, h3, p { margin: 0; }
   gap: 12px;
   margin-bottom: 20px;
 }
-.marquinha { display: flex; font: 700 32px/1 var(--titulo); }
+/* Oito letras: em celular estreito o logo encolhe para caber ao lado dos botões de quem conduz. */
+.marquinha { display: flex; font: 700 clamp(24px, 7.4vw, 32px)/1 var(--titulo); }
 .marquinha span {
   color: var(--c);
   -webkit-text-stroke: 2px var(--tinta);
@@ -190,7 +191,7 @@ h1, h2, h3, p { margin: 0; }
 .marca h1 {
   display: flex;
   justify-content: center;
-  font: 700 76px/1 var(--titulo);
+  font: 700 min(76px, 19vw)/1 var(--titulo);
   letter-spacing: -0.01em;
 }
 .marca h1 span {
@@ -485,6 +486,16 @@ h1, h2, h3, p { margin: 0; }
   border-radius: 999px;
   font: 600 13.5px var(--titulo);
   background: color-mix(in srgb, var(--cor) 45%, white);
+}
+/* Brincadeira já jogada até o resultado: quem ganhou aparece no cartão. */
+.jogo .venceu {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--tinta);
+  font: 600 17px/1.25 var(--titulo);
 }
 
 .gente-mini {

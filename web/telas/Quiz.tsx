@@ -88,12 +88,16 @@ function Entrada(props: { pergunta: PerguntaPublica; valor: string; mudar(valor:
 }
 
 /** A pergunta aberta: foto, pergunta e o jeito de responder. */
-function Pergunta({ estado, quiz, agir }: Pedaco) {
+function Pergunta({ estado, quiz, eu, agir }: Pedaco) {
   const resta = useResta(quiz.restaMs);
   const [rascunho, setRascunho] = useState("");
   const [trocando, setTrocando] = useState(false);
-  const jogando = estado.pessoas.filter((p) => p.pronta).length;
+  const prontas = estado.pessoas.filter((p) => p.pronta);
+  const jogando = prontas.length;
   const respondida = quiz.minhaResposta !== null && !trocando;
+  /** A resposta só sai quando o tempo acaba ou quando quem conduz a exibe, com todos tendo respondido. */
+  const todosResponderam = jogando > 0 && prontas.every((p) => quiz.responderam.includes(p.id));
+  const quemConduz = estado.pessoas.find((p) => p.conduz);
 
   async function enviar(evento?: FormEvent): Promise<void> {
     evento?.preventDefault();
@@ -134,8 +138,21 @@ function Pergunta({ estado, quiz, agir }: Pedaco) {
       </p>
 
       <div className="empurra">
-        {respondida ? (
-          <p className="espera">Resposta enviada. Esperando os outros…</p>
+        {respondida && eu.conduz ? (
+          <button
+            type="button"
+            className="botao"
+            disabled={!todosResponderam}
+            onClick={() => void agir({ tipo: "quizRevelar" })}
+          >
+            Exibir a resposta
+          </button>
+        ) : respondida ? (
+          <p className="espera" role="status">
+            {todosResponderam
+              ? `Todos responderam. Esperando ${quemConduz ? comArtigo(quemConduz) : "quem conduz"} exibir a resposta…`
+              : "Resposta enviada. Esperando os outros…"}
+          </p>
         ) : (
           <button type="submit" className="botao" disabled={rascunho.trim() === ""}>
             Responder

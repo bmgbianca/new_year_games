@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { ehAmuleto, ehCor } from "../compartilhado/catalogo";
-import type { Participante } from "../compartilhado/tipos";
+import { BRINCADEIRAS, type Campeoes, type Participante } from "../compartilhado/tipos";
 import { estadoInicial, type EstadoFesta, type Lugar } from "./festa";
 import { lerPartida } from "./quiz/partida";
 import { lerJogo } from "./resolucoes/jogo";
@@ -19,6 +19,18 @@ function lerLugar(bruto: unknown): Lugar | null {
   return { sessao, amuleto, cor, pronta };
 }
 
+/** Os vencedores gravados: só brincadeiras que existem e pessoas da lista. */
+function lerCampeoes(bruto: unknown, participantes: Participante[]): Campeoes {
+  const campeoes: Campeoes = {};
+  if (typeof bruto !== "object" || bruto === null) return campeoes;
+  for (const brincadeira of BRINCADEIRAS) {
+    const lista = (bruto as Record<string, unknown>)[brincadeira];
+    if (!Array.isArray(lista)) continue;
+    campeoes[brincadeira] = participantes.map((p) => p.id).filter((id) => lista.includes(id));
+  }
+  return campeoes;
+}
+
 /**
  * Lê o estado gravado. Nunca lança: arquivo ausente, ilegível ou de uma lista antiga de
  * participantes vira um estado válido, com o que não serve descartado.
@@ -32,8 +44,9 @@ export function carregar(arquivo: string, participantes: Participante[]): Estado
   }
   if (typeof bruto !== "object" || bruto === null) return estadoInicial();
 
-  const { fase, lugares, quiz, resolucoes } = bruto as Record<string, unknown>;
+  const { fase, lugares, quiz, resolucoes, campeoes } = bruto as Record<string, unknown>;
   const estado = estadoInicial();
+  estado.campeoes = lerCampeoes(campeoes, participantes);
   if (fase === "hub") estado.fase = "hub";
   // A partida do quiz só existe com as brincadeiras abertas.
   if (estado.fase === "hub") estado.quiz = lerPartida(quiz);
