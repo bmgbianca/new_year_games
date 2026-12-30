@@ -37,9 +37,9 @@ function lerMes(resposta: string): string | null {
 function lerImagem(valor: unknown): { imagem: string | null; problema: string | null } {
   if (valor === undefined || valor === null || valor === "") return { imagem: null, problema: null };
   if (typeof valor === "string" && /^https?:\/\/\S+$/.test(valor.trim())) return { imagem: valor.trim(), problema: null };
-  if (typeof valor === "string" && NOME_DE_FOTO.test(valor.trim())) {
-    return { imagem: `/quiz-imagens/${valor.trim()}`, problema: null };
-  }
+  // Vale só o nome do arquivo; o caminho da pasta na frente ("quiz/imagens/copa.webp") é aceito e ignorado.
+  const arquivo = typeof valor === "string" ? valor.trim().replace(/^(\.\/|\/)?(quiz\/)?(imagens\/)?/, "") : "";
+  if (NOME_DE_FOTO.test(arquivo)) return { imagem: `/quiz-imagens/${arquivo}`, problema: null };
   return {
     imagem: null,
     problema: 'a imagem precisa ser um link (https://…) ou o nome de um arquivo da pasta quiz/imagens, como "oscar.jpg"',

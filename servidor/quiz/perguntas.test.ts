@@ -79,3 +79,15 @@ test("arquivo vazio ou com outro formato não tem pergunta nenhuma", () => {
   expect(lerPerguntas({ quiz: "nada" }).perguntas).toEqual([]);
   expect(lerPerguntas([mes]).problemas).not.toEqual([]);
 });
+
+test("a imagem pode vir com o caminho da pasta na frente: vale o arquivo de quiz/imagens", () => {
+  const caminhos = ["quiz/imagens/copa.webp", "/quiz/imagens/copa.webp", "imagens/copa.webp", "./quiz/imagens/copa.webp"];
+  const { perguntas, problemas } = lerPerguntas({ quiz: caminhos.map((image) => ({ ...mes, image })) });
+  expect(perguntas.map((p) => p.imagem)).toEqual(caminhos.map(() => "/quiz-imagens/copa.webp"));
+  expect(problemas).toEqual([]);
+});
+
+test("caminho que sai da pasta das imagens não vale", () => {
+  const { perguntas } = lerPerguntas({ quiz: [{ ...mes, image: "quiz/imagens/../../fotos/bianca.jpg" }] });
+  expect(perguntas[0]?.imagem).toBeNull();
+});
