@@ -31,7 +31,9 @@ export type Acao =
   | { tipo: "quizResponder"; resposta: string }
   | { tipo: "quizRevelar" }
   | { tipo: "quizAvancar" }
-  | { tipo: "quizEncerrar" };
+  | { tipo: "quizEncerrar" }
+  /** Quem conduz conta como certa (ou volta atrás) uma resposta digitada que o app recusou. */
+  | { tipo: "quizValidar"; pessoa: string; vale: boolean };
 
 export type Motivo =
   | "acao-invalida"

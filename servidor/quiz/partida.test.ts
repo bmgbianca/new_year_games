@@ -10,6 +10,7 @@ import {
   sortear,
   tempoEsgotado,
   todosResponderam,
+  validar,
   visaoDoQuiz,
   type EstadoQuiz,
 } from "./partida";
@@ -243,5 +244,84 @@ describe("tempo para responder", () => {
     expect(lerPartida(JSON.parse(JSON.stringify(q)))).toEqual(q);
     expect(lerPartida({ ...q, prazo: "já" })).toBeNull();
     expect(lerPartida({ ...q, prazo: undefined })).toBeNull();
+  });
+});
+
+describe("validação por quem conduz", () => {
+  const q = novaPartida(perguntas(12)) as EstadoQuiz;
+  /** A ana acertou; o app recusou a resposta do beto; a caia não respondeu. */
+  const revelada = rodada(q, { ana: true, beto: false });
+  const validada = validar(revelada, "beto", true) as EstadoQuiz;
+
+  test("uma resposta digitada recusada pelo app passa a valer ponto", () => {
+    const v = visaoDoQuiz(validada, "beto");
+    expect(v.acertaram).toEqual(["ana", "beto"]);
+    expect(v.placar).toEqual([
+      { pessoa: "ana", pontos: 1 },
+      { pessoa: "beto", pontos: 1 },
+    ]);
+  });
+
+  test("a validação pode ser desfeita", () => {
+    const v = visaoDoQuiz(validar(validada, "beto", false) as EstadoQuiz, "beto");
+    expect(v.acertaram).toEqual(["ana"]);
+    expect(v.placar).toEqual([
+      { pessoa: "ana", pontos: 1 },
+      { pessoa: "beto", pontos: 0 },
+    ]);
+  });
+
+  test("com a resposta revelada, todos veem o que cada um escreveu e quem aceitou", () => {
+    expect(visaoDoQuiz(revelada, "ana").escritas).toEqual([
+      { pessoa: "ana", resposta: "certo", certa: true, validada: false },
+      { pessoa: "beto", resposta: "errado", certa: false, validada: false },
+    ]);
+    expect(visaoDoQuiz(validada, "ana").escritas?.[1]).toEqual({
+      pessoa: "beto",
+      resposta: "errado",
+      certa: true,
+      validada: true,
+    });
+  });
+
+  test("antes de revelar ninguém vê o que os outros escreveram", () =>
+    expect(visaoDoQuiz(responder(q, "ana", "certo") as EstadoQuiz, "beto").escritas).toBeNull());
+
+  test("só se valida com a resposta revelada", () =>
+    expect(validar(responder(q, "beto", "errado") as EstadoQuiz, "beto", true)).toBeNull());
+
+  test("não se valida quem ficou em branco nem quem o app já aceitou", () => {
+    expect(validar(revelada, "caia", true)).toBeNull();
+    expect(validar(revelada, "ana", true)).toBeNull();
+  });
+
+  test("pergunta de mês ou de opções não tem validação nem lista de respostas", () => {
+    const mes: Pergunta = { tipo: "mes", texto: "Quando?", imagem: null, opcoes: null, respostas: ["3"] };
+    const r = revelar(responder(novaPartida([mes]) as EstadoQuiz, "beto", "4") as EstadoQuiz) as EstadoQuiz;
+    expect(validar(r, "beto", true)).toBeNull();
+    expect(visaoDoQuiz(r, "beto").escritas).toBeNull();
+  });
+
+  test("o ponto validado continua na próxima pergunta, que começa sem validações", () => {
+    const proxima = avancar(validada) as EstadoQuiz;
+    expect(visaoDoQuiz(proxima, "beto").placar).toContainEqual({ pessoa: "beto", pontos: 1 });
+    const outra = rodada(proxima, { ana: true, beto: false });
+    expect(visaoDoQuiz(outra, "beto").acertaram).toEqual(["ana"]);
+  });
+
+  test("validar pode criar um empate e fazer a partida continuar", () => {
+    let e = jogar(q, 9, { ana: true, beto: true });
+    e = rodada(avancar(e) as EstadoQuiz, { ana: true, beto: false });
+    expect(visaoDoQuiz(e, "ana").ultima).toBe(true);
+    const empatada = validar(e, "beto", true) as EstadoQuiz;
+    expect(visaoDoQuiz(empatada, "ana").ultima).toBe(false);
+    expect((avancar(empatada) as EstadoQuiz).etapa).toBe("pergunta");
+  });
+
+  test("a validação é gravada com a partida; fora do formato, a partida é descartada", () => {
+    expect(lerPartida(JSON.parse(JSON.stringify(validada)))).toEqual(validada);
+    expect(lerPartida({ ...validada, validadas: [["beto", 3]] })).toBeNull();
+    expect(lerPartida({ ...validada, validadas: [] })).toBeNull();
+    expect(lerPartida({ ...validada, validadas: undefined })).toBeNull();
   });
 });

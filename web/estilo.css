@@ -980,3 +980,31 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 .quiz .vencedores { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 22px 0 0; }
 .quiz .vencedores .avatar.grande { margin-bottom: 14px; }
 .quiz .manchete { text-align: center; text-wrap: balance; font: 700 27px/1.2 var(--titulo); }
+
+/* O que cada um escreveu numa pergunta de digitar, com o toque de quem conduz para validar. */
+.escritas { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.escritas li {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 8px 12px 8px 8px;
+  border: 3px solid var(--tinta);
+  border-radius: 20px;
+  background: var(--papel);
+}
+.escritas li.certa { background: color-mix(in srgb, var(--verde) 38%, white); }
+.escritas li.branco { border-style: dashed; }
+.escritas li.branco b { font-weight: 400; color: var(--suave); }
+.escritas .quem { min-width: 0; }
+.escritas .quem small { display: block; font: 600 14px var(--titulo); color: var(--suave); }
+.escritas .quem b { display: block; overflow-wrap: anywhere; font: 600 19px/1.2 var(--titulo); }
+.escritas li.certa .quem small { color: var(--tinta); }
+.escritas .marca {
+  padding: 2px 10px;
+  border: 2px solid var(--tinta);
+  border-radius: 999px;
+  font: 600 14px var(--titulo);
+  background: var(--papel);
+}
+.escritas .validar { grid-column: 1 / -1; width: 100%; min-height: 48px; margin-top: 4px; font-size: 17px; }

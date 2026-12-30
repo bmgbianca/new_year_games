@@ -205,6 +205,71 @@ function Pergunta({ estado, quiz, agir }: Pedaco) {
   );
 }
 
+/** Quem acertou a rodada (nas perguntas de mês e de opções). */
+function Acertaram({ estado, acertaram }: { estado: EstadoPublico; acertaram: string[] }) {
+  if (acertaram.length === 0) return <p className="ninguem">Ninguém acertou esta.</p>;
+  return (
+    <div className="acertaram">
+      {acertaram.map((id) => {
+        const p = pessoaDe(estado, id);
+        return (
+          p && (
+            <span key={id} className="quem">
+              <Avatar amuleto={p.amuleto} cor={p.cor} />
+              {p.nome}
+            </span>
+          )
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Nas perguntas de digitar: o que cada pessoa escreveu. Quem conduz pode contar como certa uma
+ * resposta que o app recusou (um apelido, uma palavra a mais), e voltar atrás.
+ */
+function Escritas({ estado, quiz, eu, agir }: Pedaco) {
+  const escritas = quiz.escritas ?? [];
+  const emBranco = estado.pessoas.filter((p) => p.pronta && !escritas.some((e) => e.pessoa === p.id));
+  return (
+    <ul className="escritas">
+      {escritas.map((e) => {
+        const p = pessoaDe(estado, e.pessoa);
+        if (p === undefined) return null;
+        return (
+          <li key={e.pessoa} className={e.certa ? "certa" : undefined}>
+            <Avatar amuleto={p.amuleto} cor={p.cor} />
+            <span className="quem">
+              <small>{p.nome}</small>
+              <b>{e.resposta}</b>
+            </span>
+            <span className="marca">{e.validada ? "validada" : e.certa ? "certa" : "errada"}</span>
+            {eu.conduz && (!e.certa || e.validada) && (
+              <button
+                type="button"
+                className="botao-leve validar"
+                onClick={() => void agir({ tipo: "quizValidar", pessoa: e.pessoa, vale: !e.validada })}
+              >
+                {e.validada ? "Desfazer" : "Contar como certa"}
+              </button>
+            )}
+          </li>
+        );
+      })}
+      {emBranco.map((p) => (
+        <li key={p.id} className="branco">
+          <Avatar amuleto={p.amuleto} cor={p.cor} />
+          <span className="quem">
+            <small>{p.nome}</small>
+            <b>não respondeu</b>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** A resposta revelada: a certa, como cada um se saiu e o placar. */
 function Revelada({ estado, quiz, eu, agir }: Pedaco) {
   const acertaram = quiz.acertaram ?? [];
@@ -228,23 +293,16 @@ function Revelada({ estado, quiz, eu, agir }: Pedaco) {
             : `Você respondeu: ${legivel(quiz.pergunta, quiz.minhaResposta)}`}
       </p>
 
-      <h3>Quem acertou</h3>
-      {acertaram.length === 0 ? (
-        <p className="ninguem">Ninguém acertou esta.</p>
+      {quiz.escritas !== null ? (
+        <>
+          <h3>O que cada um respondeu</h3>
+          <Escritas estado={estado} quiz={quiz} eu={eu} agir={agir} />
+        </>
       ) : (
-        <div className="acertaram">
-          {acertaram.map((id) => {
-            const p = pessoaDe(estado, id);
-            return (
-              p && (
-                <span key={id} className="quem">
-                  <Avatar amuleto={p.amuleto} cor={p.cor} />
-                  {p.nome}
-                </span>
-              )
-            );
-          })}
-        </div>
+        <>
+          <h3>Quem acertou</h3>
+          <Acertaram estado={estado} acertaram={acertaram} />
+        </>
       )}
 
       <h3>Placar</h3>

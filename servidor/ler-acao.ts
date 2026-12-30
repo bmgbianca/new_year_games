@@ -34,6 +34,11 @@ export function lerAcao(dados: unknown): Acao | null {
       if (resposta === "" || resposta.length > TAMANHO_DA_RESPOSTA) return null;
       return { tipo: "quizResponder", resposta };
     }
+    case "quizValidar": {
+      if (typeof d.pessoa !== "string" || d.pessoa.length === 0 || d.pessoa.length > 64) return null;
+      if (typeof d.vale !== "boolean") return null;
+      return { tipo: "quizValidar", pessoa: d.pessoa, vale: d.vale };
+    }
     default:
       return null;
   }

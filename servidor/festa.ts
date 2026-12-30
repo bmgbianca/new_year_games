@@ -9,6 +9,7 @@ import {
   revelar,
   tempoEsgotado,
   todosResponderam,
+  validar,
   visaoDoQuiz,
   type EstadoQuiz,
 } from "./quiz/partida";
@@ -145,7 +146,8 @@ export function aplicar(
     case "quizComecar":
     case "quizRevelar":
     case "quizAvancar":
-    case "quizEncerrar": {
+    case "quizEncerrar":
+    case "quizValidar": {
       if (meu === null) return falha("sem-lugar");
       if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
       if (acao.tipo === "quizComecar") {
@@ -156,6 +158,10 @@ export function aplicar(
       }
       if (estado.quiz === null) return falha("quiz-fechado");
       if (acao.tipo === "quizEncerrar") return certo({ ...estado, quiz: null });
+      if (acao.tipo === "quizValidar") {
+        const validado = validar(estado.quiz, acao.pessoa, acao.vale);
+        return validado === null ? falha("quiz-fechado") : certo({ ...estado, quiz: validado });
+      }
       const quiz = acao.tipo === "quizRevelar" ? revelar(estado.quiz) : avancar(estado.quiz);
       return quiz === null ? falha("quiz-fechado") : certo({ ...estado, quiz: comPrazo(quiz, agora, tempoMs) });
     }

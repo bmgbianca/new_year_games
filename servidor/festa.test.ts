@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Acao, Motivo, Participante } from "../compartilhado/tipos";
 import { aplicar, esgotarTempo, estadoInicial, pessoaDaSessao, visaoPublica, type EstadoFesta } from "./festa";
+import type { Pergunta } from "./quiz/perguntas";
 
 const P: Participante[] = [
   { id: "ana", nome: "Ana", artigo: "a", foto: null, conduz: true },
@@ -255,7 +256,7 @@ describe("quiz", () => {
   );
   /** O relógio dos testes: a partida começa neste instante. */
   const AGORA = 1_000;
-  const agir = (estado: EstadoFesta, sessao: string, acao: Acao, perguntas = PERGUNTAS) =>
+  const agir = (estado: EstadoFesta, sessao: string, acao: Acao, perguntas: Pergunta[] = PERGUNTAS) =>
     aplicar(estado, sessao, acao, P, { sorteadas: perguntas, agora: AGORA });
   const depois = (estado: EstadoFesta, passos: Passo[]): EstadoFesta =>
     passos.reduce((e, [sessao, acao]) => {
@@ -263,7 +264,7 @@ describe("quiz", () => {
       if (!r.ok) throw new Error(`${acao.tipo} falhou: ${r.motivo}`);
       return r.estado;
     }, estado);
-  const recusa = (estado: EstadoFesta, sessao: string, acao: Acao, perguntas = PERGUNTAS) => {
+  const recusa = (estado: EstadoFesta, sessao: string, acao: Acao, perguntas: Pergunta[] = PERGUNTAS) => {
     const r = agir(estado, sessao, acao, perguntas);
     return r.ok ? null : r.motivo;
   };
@@ -374,5 +375,40 @@ describe("quiz", () => {
     expect(esgotarTempo(doisNoHub, 99_000)).toBe(doisNoHub);
     const revelada = depois(jogando, [["s1", { tipo: "quizRevelar" }]]);
     expect(esgotarTempo(revelada, 99_000)).toBe(revelada);
+  });
+
+  describe("validar uma resposta digitada", () => {
+    const DIGITADAS = [
+      { tipo: "texto" as const, texto: "Qual filme?", imagem: null, opcoes: null, respostas: ["O Agente Secreto"] },
+      ...PERGUNTAS,
+    ];
+    const comecada = agir(doisNoHub, "s1", { tipo: "quizComecar" }, DIGITADAS);
+    if (!comecada.ok) throw new Error("a partida de teste não começou");
+    /** A Ana acertou, o app recusou a resposta do Beto, e com as duas respostas a rodada revelou sozinha. */
+    const revelada = depois(comecada.estado, [
+      ["s1", { tipo: "quizResponder", resposta: "o agente secreto" }],
+      ["s2", { tipo: "quizResponder", resposta: "agente secreto do Wagner Moura" }],
+    ]);
+    const validar: Acao = { tipo: "quizValidar", pessoa: "beto", vale: true };
+
+    test("só quem conduz valida", () => expect(recusa(revelada, "s2", validar)).toBe("so-quem-conduz"));
+
+    test("quem conduz conta a resposta como certa, e todos veem o placar corrigido", () => {
+      expect(visaoPublica(revelada, "s2", new Set(), P).quiz?.acertaram).toEqual(["ana"]);
+      const v = visaoPublica(depois(revelada, [["s1", validar]]), "s2", new Set(), P).quiz;
+      expect(v?.acertaram).toEqual(["ana", "beto"]);
+      expect(v?.placar).toContainEqual({ pessoa: "beto", pontos: 1 });
+    });
+
+    test("e pode voltar atrás", () => {
+      const desfeita = depois(revelada, [["s1", validar], ["s1", { ...validar, vale: false }]]);
+      expect(visaoPublica(desfeita, "s2", new Set(), P).quiz?.acertaram).toEqual(["ana"]);
+    });
+
+    test("fora da resposta revelada, ou para quem não respondeu, não há o que validar", () => {
+      expect(recusa(comecada.estado, "s1", validar)).toBe("quiz-fechado");
+      expect(recusa(revelada, "s1", { tipo: "quizValidar", pessoa: "caio", vale: true })).toBe("quiz-fechado");
+      expect(recusa(doisNoHub, "s1", validar)).toBe("quiz-fechado");
+    });
   });
 });

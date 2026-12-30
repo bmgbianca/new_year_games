@@ -49,6 +49,16 @@ export interface LinhaDoPlacar {
   pontos: number;
 }
 
+/** O que uma pessoa escreveu numa pergunta de digitar, como aparece depois de revelada a resposta. */
+export interface RespostaEscrita {
+  pessoa: string;
+  resposta: string;
+  /** Vale ponto: o app aceitou, ou quem conduz contou como certa. */
+  certa: boolean;
+  /** Foi quem conduz que contou como certa (o app tinha recusado). */
+  validada: boolean;
+}
+
 /** A partida vista por um celular. A resposta certa só aparece depois de revelada. */
 export interface QuizPublico {
   etapa: EtapaDoQuiz;
@@ -71,6 +81,8 @@ export interface QuizPublico {
   gabarito: string | null;
   /** Só com a resposta revelada: quem acertou esta rodada (ids). */
   acertaram: string[] | null;
+  /** Só com a resposta revelada, nas perguntas de digitar: o que cada um escreveu, na ordem em que respondeu. */
+  escritas: RespostaEscrita[] | null;
   /** Pontos das rodadas já reveladas, do maior para o menor. */
   placar: LinhaDoPlacar[];
   /** Com a resposta revelada: esta foi a última pergunta. */
