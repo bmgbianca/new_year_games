@@ -274,6 +274,7 @@ function Escritas({ estado, quiz, eu, agir }: Pedaco) {
 function Revelada({ estado, quiz, eu, agir }: Pedaco) {
   const acertaram = quiz.acertaram ?? [];
   const acertei = acertaram.includes(eu.id);
+  const semResposta = quiz.minhaResposta === null;
   const quemConduz = estado.pessoas.find((p) => p.conduz);
 
   return (
@@ -281,17 +282,23 @@ function Revelada({ estado, quiz, eu, agir }: Pedaco) {
       <Imagem endereco={quiz.pergunta.imagem} />
       <h2 className="enunciado">{quiz.pergunta.texto}</h2>
 
-      <div className="cartao certa">
+      {/* O destaque é o resultado de quem olha: verde só para quem acertou, vermelho para quem errou. */}
+      <div className={acertei ? "resultado acertou" : "resultado errou"} role="status">
+        <svg className="selo" viewBox="0 0 24 24" aria-hidden="true">
+          <path d={acertei ? "M5 12.5l4.5 4.5L19 7.5" : "M6.5 6.5l11 11M17.5 6.5l-11 11"} />
+        </svg>
+        <b>{acertei ? "Você acertou!" : semResposta ? "Ficou em branco" : "Você errou"}</b>
+        <small>
+          {semResposta
+            ? "Você não respondeu a tempo."
+            : `Sua resposta: ${legivel(quiz.pergunta, quiz.minhaResposta as string)}`}
+        </small>
+      </div>
+
+      <div className="cartao">
         <small>Resposta certa</small>
         <b>{quiz.gabarito}</b>
       </div>
-      <p className={acertei ? "veredito acertou" : "veredito"} role="status">
-        {acertei
-          ? "Você acertou!"
-          : quiz.minhaResposta === null
-            ? "Você não respondeu a tempo: ficou em branco."
-            : `Você respondeu: ${legivel(quiz.pergunta, quiz.minhaResposta)}`}
-      </p>
 
       {quiz.escritas !== null ? (
         <>

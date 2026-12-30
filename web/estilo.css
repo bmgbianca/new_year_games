@@ -942,10 +942,37 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
   color: var(--suave);
 }
 .quiz .cartao b { display: block; margin-top: 4px; overflow-wrap: anywhere; font: 700 27px/1.15 var(--titulo); }
-.quiz .cartao.certa { background: color-mix(in srgb, var(--verde) 45%, white); }
-.quiz .cartao.certa small { color: var(--tinta); }
-.quiz .veredito { margin-top: 16px; text-align: center; font: 600 19px/1.3 var(--titulo); color: var(--suave); }
-.quiz .veredito.acertou { color: var(--tinta); font-size: 22px; }
+/* O resultado de quem olha a tela: o maior bloco da resposta revelada. */
+.quiz .resultado {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: 20px;
+  padding: 16px 16px 18px;
+  border: 3px solid var(--tinta);
+  border-radius: 22px;
+  text-align: center;
+  box-shadow: 0 5px 0 var(--tinta);
+}
+.quiz .resultado.acertou { background: var(--verde); }
+.quiz .resultado.errou { background: var(--vermelho); }
+.quiz .resultado .selo {
+  width: 46px;
+  height: 46px;
+  margin-bottom: 6px;
+  padding: 7px;
+  border: 3px solid var(--tinta);
+  border-radius: 50%;
+  fill: none;
+  stroke: var(--tinta);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  background: var(--papel);
+}
+.quiz .resultado b { font: 700 29px/1.1 var(--titulo); }
+.quiz .resultado small { overflow-wrap: anywhere; font: 600 17px/1.3 var(--titulo); }
+.quiz .resultado + .cartao { margin-top: 14px; box-shadow: none; }
 .quiz .contagem { margin: 16px 0 8px; text-align: center; font-size: 16.5px; color: var(--suave); }
 .quiz .link { margin-top: 4px; }
 
