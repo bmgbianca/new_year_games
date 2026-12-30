@@ -4,6 +4,7 @@ import { ehAmuleto, ehCor } from "../compartilhado/catalogo";
 import type { Participante } from "../compartilhado/tipos";
 import { estadoInicial, type EstadoFesta, type Lugar } from "./festa";
 import { lerPartida } from "./quiz/partida";
+import { lerJogo } from "./resolucoes/jogo";
 
 /* O estado da festa num arquivo, para sobreviver a reinícios do servidor. */
 
@@ -31,11 +32,13 @@ export function carregar(arquivo: string, participantes: Participante[]): Estado
   }
   if (typeof bruto !== "object" || bruto === null) return estadoInicial();
 
-  const { fase, lugares, quiz } = bruto as Record<string, unknown>;
+  const { fase, lugares, quiz, resolucoes } = bruto as Record<string, unknown>;
   const estado = estadoInicial();
   if (fase === "hub") estado.fase = "hub";
   // A partida do quiz só existe com as brincadeiras abertas.
   if (estado.fase === "hub") estado.quiz = lerPartida(quiz);
+  // Uma brincadeira de cada vez: com uma partida do quiz retomada, não há resoluções.
+  if (estado.fase === "hub" && estado.quiz === null) estado.resolucoes = lerJogo(resolucoes);
   if (typeof lugares !== "object" || lugares === null) return estado;
 
   const sessoes = new Set<string>();

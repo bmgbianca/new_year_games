@@ -18,7 +18,7 @@ function estado(fase: Fase, eu: Partial<PessoaPublica> | null): EstadoPublico {
     ausente: false,
     ...eu,
   };
-  return { fase, voce: eu === null ? null : "ana", pessoas: [ana], quiz: null };
+  return { fase, voce: eu === null ? null : "ana", pessoas: [ana], quiz: null, resolucoes: null };
 }
 
 const pronta = { amuleto: "roma", cor: "rosa", pronta: true } as const;
@@ -58,3 +58,19 @@ test("com uma partida do quiz aberta, quem está pronta vai para o quiz", () =>
   expect(telaAtual("ligada", { ...prontaNoHub, quiz: partida }, L)).toBe("quiz"));
 test("quem ainda escolhe o avatar termina a escolha antes de entrar no quiz", () =>
   expect(telaAtual("ligada", { ...estado("hub", {}), quiz: partida }, L)).toBe("amuleto"));
+
+test("com a brincadeira das resoluções aberta, todos vão para a tela dela", () => {
+  const jogo = {
+    etapa: "escrever" as const,
+    escreveram: [],
+    minhas: null,
+    jogadores: [],
+    recebidas: [],
+    palpitaram: [],
+    naMesa: null,
+    placar: [],
+    vencedores: null,
+  };
+  expect(telaAtual("ligada", { ...prontaNoHub, resolucoes: jogo }, L)).toBe("resolucoes");
+  expect(telaAtual("ligada", { ...estado("hub", null), resolucoes: jogo }, L)).toBe("quem");
+});

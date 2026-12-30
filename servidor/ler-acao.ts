@@ -1,5 +1,6 @@
 import { ehAmuleto, ehCor } from "../compartilhado/catalogo";
 import { TAMANHO_DA_RESPOSTA } from "../compartilhado/quiz";
+import { TAMANHO_DA_RESOLUCAO } from "../compartilhado/resolucoes";
 import type { Acao } from "../compartilhado/tipos";
 
 /** Confere dados vindos de um celular. Devolve uma Acao limpa, ou null para qualquer outra coisa. */
@@ -27,7 +28,34 @@ export function lerAcao(dados: unknown): Acao | null {
     case "quizRevelar":
     case "quizAvancar":
     case "quizEncerrar":
+    case "resolucoesComecar":
+    case "resolucoesDistribuir":
+    case "resolucoesRevelar":
+    case "resolucoesAvancar":
+    case "resolucoesEncerrar":
       return { tipo: d.tipo };
+    case "resolucoesEscrever": {
+      // Aqui só a forma; quantas são e se têm texto, quem confere são as regras do jogo.
+      if (!Array.isArray(d.textos) || d.textos.length > 10) return null;
+      const textos: string[] = [];
+      for (const t of d.textos as unknown[]) {
+        if (typeof t !== "string" || t.trim().length > TAMANHO_DA_RESOLUCAO) return null;
+        textos.push(t.trim());
+      }
+      return { tipo: "resolucoesEscrever", textos };
+    }
+    case "resolucoesPalpitar": {
+      if (typeof d.palpites !== "object" || d.palpites === null || Array.isArray(d.palpites)) return null;
+      const pares = Object.entries(d.palpites as Record<string, unknown>);
+      if (pares.length > 30) return null;
+      const palpites: Record<string, string> = {};
+      for (const [carta, quem] of pares) {
+        if (!/^\d{1,3}$/.test(carta)) return null;
+        if (typeof quem !== "string" || quem.length === 0 || quem.length > 64) return null;
+        palpites[carta] = quem;
+      }
+      return { tipo: "resolucoesPalpitar", palpites };
+    }
     case "quizResponder": {
       if (typeof d.resposta !== "string") return null;
       const resposta = d.resposta.trim();

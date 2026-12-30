@@ -15,3 +15,9 @@ export const deFulano = (p: Nomeada): string => `d${comArtigo(p)}`;
 
 /** "A Denise", "O Lucas": para começar uma frase. */
 export const comArtigoNoInicio = (p: Nomeada): string => `${p.artigo.toUpperCase()} ${p.nome}`;
+
+/** "a Bianca", "a Bianca e o Lucas", "a Bianca, o Lucas e a Talita". */
+export function juntar(nomes: string[]): string {
+  if (nomes.length <= 1) return nomes[0] ?? "";
+  return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+}

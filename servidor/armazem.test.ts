@@ -14,6 +14,7 @@ const P: Participante[] = [
 
 const comHubAberto: EstadoFesta = {
   quiz: null,
+  resolucoes: null,
   fase: "hub",
   lugares: {
     ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true },
@@ -77,6 +78,7 @@ test("descarta o que não vale e mantém o resto", () => {
   );
   expect(carregar(arq, P)).toEqual({
     quiz: null,
+    resolucoes: null,
     fase: "sala",
     lugares: { ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true } },
   });
@@ -120,4 +122,22 @@ test("partida gravada fora do formato, ou com a sala fechada, é descartada", ()
   const partida = { perguntas: [{ tipo: "mes", texto: "?", imagem: null, opcoes: null, respostas: ["3"] }], rodada: 0, etapa: "pergunta", respostas: [{}] };
   writeFileSync(arq, JSON.stringify({ ...comHubAberto, fase: "sala", quiz: partida }));
   expect(carregar(arq, P).quiz).toBeNull();
+});
+
+test("a brincadeira das resoluções sobrevive a um reinício, e some com a sala fechada", () => {
+  const jogo = {
+    etapa: "escrever" as const,
+    escritas: { ana: ["a", "b", "c"] },
+    cartas: [],
+    palpitaram: [],
+    ordem: [],
+    vez: 0,
+    aberta: false,
+  };
+  salvar(arq, { ...comHubAberto, resolucoes: jogo });
+  expect(carregar(arq, P).resolucoes).toEqual(jogo);
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, fase: "sala", resolucoes: jogo }));
+  expect(carregar(arq, P).resolucoes).toBeNull();
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, resolucoes: { etapa: "escrever" } }));
+  expect(carregar(arq, P).resolucoes).toBeNull();
 });

@@ -1,5 +1,6 @@
 import type { AmuletoId, CorId } from "./catalogo";
 import type { QuizPublico } from "./quiz";
+import type { ResolucoesPublico } from "./resolucoes";
 
 export type { AmuletoId, CorId };
 
@@ -33,7 +34,16 @@ export type Acao =
   | { tipo: "quizAvancar" }
   | { tipo: "quizEncerrar" }
   /** Quem conduz conta como certa (ou volta atrás) uma resposta digitada que o app recusou. */
-  | { tipo: "quizValidar"; pessoa: string; vale: boolean };
+  | { tipo: "quizValidar"; pessoa: string; vale: boolean }
+  /** "De quem é a resolução?". Começar, distribuir, revelar, avançar e encerrar são de quem conduz. */
+  | { tipo: "resolucoesComecar" }
+  | { tipo: "resolucoesEscrever"; textos: string[] }
+  | { tipo: "resolucoesDistribuir" }
+  /** Um palpite (id de pessoa) para cada resolução recebida (número da carta). */
+  | { tipo: "resolucoesPalpitar"; palpites: Record<string, string> }
+  | { tipo: "resolucoesRevelar" }
+  | { tipo: "resolucoesAvancar" }
+  | { tipo: "resolucoesEncerrar" };
 
 export type Motivo =
   | "acao-invalida"
@@ -48,6 +58,10 @@ export type Motivo =
   | "sem-perguntas"
   /** Não há partida, ou ela não está na etapa que a ação pede. */
   | "quiz-fechado"
+  /** A brincadeira das resoluções não está aberta, ou não está na etapa que a ação pede. */
+  | "resolucoes-fechadas"
+  /** Menos de duas pessoas escreveram: não há como distribuir. */
+  | "faltam-autores"
   /** Só o celular produz este: a ação nem chegou ao servidor. */
   | "sem-conexao";
 
@@ -73,4 +87,6 @@ export interface EstadoPublico {
   voce: string | null;
   /** A partida do quiz em andamento, ou null. */
   quiz: QuizPublico | null;
+  /** "De quem é a resolução?" em andamento, ou null. */
+  resolucoes: ResolucoesPublico | null;
 }

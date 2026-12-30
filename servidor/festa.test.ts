@@ -412,3 +412,110 @@ describe("quiz", () => {
     });
   });
 });
+
+describe("resoluções", () => {
+  /** Ana (s1, conduz), Beto (s2) e Caio (s3) prontos, com as brincadeiras abertas. */
+  const tresNoHub = seguir(
+    [
+      ["s2", { tipo: "escolherAmuleto", amuleto: "uva" }],
+      ["s2", { tipo: "escolherCor", cor: "azul" }],
+      ["s2", { tipo: "confirmar" }],
+      ["s3", { tipo: "entrar", pessoa: "caio" }],
+      ["s3", { tipo: "escolherAmuleto", amuleto: "ondas" }],
+      ["s3", { tipo: "escolherCor", cor: "verde" }],
+      ["s3", { tipo: "confirmar" }],
+      ["s1", { tipo: "abrirHub" }],
+    ],
+    comAnaEBeto,
+  );
+  const tres = (quem: string): Acao => ({ tipo: "resolucoesEscrever", textos: [`${quem} 1`, `${quem} 2`, `${quem} 3`] });
+  const aberto = seguir([["s1", { tipo: "resolucoesComecar" }]], tresNoHub);
+  const escrito = seguir([["s1", tres("ana")], ["s2", tres("beto")], ["s3", tres("caio")]], aberto);
+  const distribuido = seguir([["s1", { tipo: "resolucoesDistribuir" }]], escrito);
+  const ver = (e: EstadoFesta, sessao: string) => visaoPublica(e, sessao, new Set(), P).resolucoes;
+  /** Os palpites de uma sessão: sempre na primeira pessoa possível. */
+  const palpites = (e: EstadoFesta, sessao: string): Acao => {
+    const v = ver(e, sessao);
+    const alvo = v?.jogadores.find((p) => p !== pessoaDaSessao(e, sessao)) as string;
+    return { tipo: "resolucoesPalpitar", palpites: Object.fromEntries((v?.recebidas ?? []).map((r) => [r.id, alvo])) };
+  };
+
+  test("a festa começa sem a brincadeira", () => {
+    expect(estadoInicial().resolucoes).toBeNull();
+    expect(ver(tresNoHub, "s1")).toBeNull();
+  });
+
+  test("só quem conduz começa, e só com as brincadeiras abertas", () => {
+    expect(motivo(tresNoHub, "s2", { tipo: "resolucoesComecar" })).toBe("so-quem-conduz");
+    expect(motivo(comAnaPronta, "s1", { tipo: "resolucoesComecar" })).toBe("resolucoes-fechadas");
+    expect(ver(aberto, "s2")).toMatchObject({ etapa: "escrever", escreveram: [] });
+  });
+
+  test("uma brincadeira de cada vez: nem resoluções com o quiz aberto, nem quiz com as resoluções abertas", () => {
+    const pergunta = { tipo: "mes" as const, texto: "Quando?", imagem: null, opcoes: null, respostas: ["3"] };
+    const comQuiz = aplicar(tresNoHub, "s1", { tipo: "quizComecar" }, P, { sorteadas: [pergunta] });
+    if (!comQuiz.ok) throw new Error("o quiz de teste não começou");
+    expect(motivo(comQuiz.estado, "s1", { tipo: "resolucoesComecar" })).toBe("resolucoes-fechadas");
+    const r = aplicar(aberto, "s1", { tipo: "quizComecar" }, P, { sorteadas: [pergunta] });
+    expect(r).toMatchObject({ ok: false, motivo: "quiz-fechado" });
+    expect(motivo(aberto, "s1", { tipo: "resolucoesComecar" })).toBe("resolucoes-fechadas");
+  });
+
+  test("cada pessoa pronta entrega as suas três; as outras só sabem que ela entregou", () => {
+    const e = seguir([["s2", tres("beto")]], aberto);
+    expect(ver(e, "s2")).toMatchObject({ escreveram: ["beto"], minhas: ["beto 1", "beto 2", "beto 3"] });
+    expect(JSON.stringify(ver(e, "s1"))).not.toContain("beto 1");
+    expect(motivo(aberto, "s2", { tipo: "resolucoesEscrever", textos: ["só uma"] })).toBe("acao-invalida");
+    expect(motivo(aberto, "s9", tres("x"))).toBe("sem-lugar");
+    expect(motivo(tresNoHub, "s2", tres("beto"))).toBe("resolucoes-fechadas");
+  });
+
+  test("só quem conduz distribui, e precisa de pelo menos duas pessoas", () => {
+    expect(motivo(escrito, "s2", { tipo: "resolucoesDistribuir" })).toBe("so-quem-conduz");
+    const sozinha = seguir([["s1", tres("ana")]], aberto);
+    expect(motivo(sozinha, "s1", { tipo: "resolucoesDistribuir" })).toBe("faltam-autores");
+    expect(ver(distribuido, "s2")?.etapa).toBe("adivinhar");
+  });
+
+  test("distribuídas, cada um recebe três de outras pessoas, sem saber de quem", () => {
+    for (const [sessao, nome] of [["s1", "ana"], ["s2", "beto"], ["s3", "caio"]] as const) {
+      const v = ver(distribuido, sessao);
+      expect(v?.recebidas).toHaveLength(3);
+      expect(v?.recebidas.every((r) => !r.texto.startsWith(nome))).toBe(true);
+      expect(JSON.stringify(v)).not.toContain("autor\":\"");
+    }
+  });
+
+  test("quando todos apostam a revelação começa; quem conduz abre e passa as resoluções", () => {
+    const apostado = ["s1", "s2", "s3"].reduce((e, s) => seguir([[s, palpites(e, s)]], e), distribuido);
+    expect(ver(apostado, "s2")).toMatchObject({ etapa: "revelar", naMesa: { numero: 1, total: 9, aberta: false } });
+    expect(motivo(apostado, "s2", { tipo: "resolucoesAvancar" })).toBe("so-quem-conduz");
+    const aberta = seguir([["s1", { tipo: "resolucoesAvancar" }]], apostado);
+    expect(ver(aberta, "s2")?.naMesa).toMatchObject({ numero: 1, aberta: true });
+    expect(ver(aberta, "s2")?.naMesa?.autor).not.toBeNull();
+    const fim = seguir(
+      Array.from({ length: 17 }, (): Passo => ["s1", { tipo: "resolucoesAvancar" }]),
+      aberta,
+    );
+    expect(ver(fim, "s2")?.etapa).toBe("fim");
+    expect(ver(fim, "s2")?.placar).toHaveLength(3);
+  });
+
+  test("quem conduz pode começar a revelação sem esperar os palpites", () => {
+    expect(motivo(distribuido, "s2", { tipo: "resolucoesRevelar" })).toBe("so-quem-conduz");
+    expect(ver(seguir([["s1", { tipo: "resolucoesRevelar" }]], distribuido), "s2")?.etapa).toBe("revelar");
+    expect(motivo(aberto, "s1", { tipo: "resolucoesRevelar" })).toBe("resolucoes-fechadas");
+  });
+
+  test("palpite fora das regras é recusado", () => {
+    expect(motivo(distribuido, "s2", { tipo: "resolucoesPalpitar", palpites: {} })).toBe("acao-invalida");
+    expect(motivo(aberto, "s2", { tipo: "resolucoesPalpitar", palpites: {} })).toBe("resolucoes-fechadas");
+  });
+
+  test("encerrar, ou voltar todos para a sala, acaba com a brincadeira", () => {
+    expect(motivo(distribuido, "s2", { tipo: "resolucoesEncerrar" })).toBe("so-quem-conduz");
+    expect(seguir([["s1", { tipo: "resolucoesEncerrar" }]], distribuido).resolucoes).toBeNull();
+    expect(seguir([["s1", { tipo: "fecharHub" }]], distribuido).resolucoes).toBeNull();
+    expect(motivo(tresNoHub, "s1", { tipo: "resolucoesEncerrar" })).toBe("resolucoes-fechadas");
+  });
+});

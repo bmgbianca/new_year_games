@@ -10,7 +10,8 @@ import type { EstadoPublico, PessoaPublica } from "../../compartilhado/tipos";
 import { Avatar } from "../pecas/Avatar";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
-import { comArtigo, comArtigoNoInicio } from "../textos";
+import { Placar } from "../pecas/Placar";
+import { comArtigo, comArtigoNoInicio, juntar } from "../textos";
 import { euNaFesta, type PropsDeTela } from "./tipos";
 
 /** Como uma resposta aparece na tela: o mês vai e volta como número, mas se lê pelo nome. */
@@ -20,12 +21,6 @@ function legivel(pergunta: PerguntaPublica, resposta: string): string {
 
 const pessoaDe = (estado: EstadoPublico, id: string): PessoaPublica | undefined =>
   estado.pessoas.find((p) => p.id === id);
-
-/** "a Bianca", "a Bianca e o Lucas", "a Bianca, o Lucas e a Talita". */
-function juntar(nomes: string[]): string {
-  if (nomes.length <= 1) return nomes[0] ?? "";
-  return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
-}
 
 /** A foto vem primeiro. Se o endereço não abrir como imagem, ela simplesmente não aparece. */
 function Imagem({ endereco }: { endereco: string | null }) {
@@ -88,30 +83,6 @@ function Entrada(props: { pergunta: PerguntaPublica; valor: string; mudar(valor:
       spellCheck={false}
       enterKeyHint="send"
     />
-  );
-}
-
-function Placar({ estado, quiz }: { estado: EstadoPublico; quiz: QuizPublico }) {
-  const maior = quiz.placar[0]?.pontos ?? 0;
-  return (
-    <ol className="placar">
-      {quiz.placar.map((linha, i) => {
-        const p = pessoaDe(estado, linha.pessoa);
-        if (p === undefined) return null;
-        // Quem tem os mesmos pontos divide a mesma posição.
-        const posicao = quiz.placar.findIndex((l) => l.pontos === linha.pontos) + 1;
-        return (
-          <li key={linha.pessoa} className={linha.pontos === maior && maior > 0 ? "primeiro" : undefined}>
-            <span className="posicao">{posicao}º</span>
-            <Avatar amuleto={p.amuleto} cor={p.cor} />
-            <span className="nome">{p.nome}</span>
-            <span className="pontos">
-              {linha.pontos} {linha.pontos === 1 ? "acerto" : "acertos"}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 
@@ -315,7 +286,7 @@ function Revelada({ estado, quiz, eu, agir }: Pedaco) {
       )}
 
       <h3>Placar</h3>
-      <Placar estado={estado} quiz={quiz} />
+      <Placar estado={estado} placar={quiz.placar} />
 
       <div className="empurra">
         {eu.conduz ? (
@@ -355,7 +326,7 @@ function Fim({ estado, quiz, eu, agir }: Pedaco) {
       </p>
 
       <h3>Placar final</h3>
-      <Placar estado={estado} quiz={quiz} />
+      <Placar estado={estado} placar={quiz.placar} />
 
       <div className="empurra">
         {eu.conduz ? (

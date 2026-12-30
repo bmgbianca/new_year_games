@@ -14,6 +14,16 @@ import {
   type EstadoQuiz,
 } from "./quiz/partida";
 import type { Pergunta } from "./quiz/perguntas";
+import {
+  avancar as avancarResolucoes,
+  distribuir,
+  escrever,
+  novoJogo,
+  palpitar,
+  revelarSemEsperar,
+  visaoDasResolucoes,
+  type EstadoResolucoes,
+} from "./resolucoes/jogo";
 
 /* As regras da festa, sem rede e sem disco: entra um estado e uma ação, sai o novo estado. */
 
@@ -30,12 +40,14 @@ export interface EstadoFesta {
   lugares: Record<string, Lugar>;
   /** A partida do quiz em andamento (só com as brincadeiras abertas), ou null. */
   quiz: EstadoQuiz | null;
+  /** "De quem é a resolução?" em andamento (só com as brincadeiras abertas), ou null. */
+  resolucoes: EstadoResolucoes | null;
 }
 
 export type Resultado = { ok: true; estado: EstadoFesta } | { ok: false; motivo: Motivo };
 
 export function estadoInicial(): EstadoFesta {
-  return { fase: "sala", lugares: {}, quiz: null };
+  return { fase: "sala", lugares: {}, quiz: null, resolucoes: null };
 }
 
 export function pessoaDaSessao(estado: EstadoFesta, sessao: string): string | null {
@@ -66,9 +78,11 @@ export function aplicar(
     agora?: number;
     /** Quanto tempo cada pergunta do quiz fica aberta. */
     tempoMs?: number;
+    /** O sorteio de quem chama (para distribuir as resoluções). */
+    aleatorio?: () => number;
   } = {},
 ): Resultado {
-  const { sorteadas = [], agora = Date.now(), tempoMs = TEMPO_POR_PERGUNTA_MS } = extras;
+  const { sorteadas = [], agora = Date.now(), tempoMs = TEMPO_POR_PERGUNTA_MS, aleatorio = Math.random } = extras;
   const eu = pessoaDaSessao(estado, sessao);
   const meu = eu === null ? null : estado.lugares[eu];
   // Com o hub aberto, quem já está pronta não mexe mais no avatar nem sai.
@@ -124,7 +138,7 @@ export function aplicar(
       if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
       if (acao.tipo === "recomecar") return certo(estadoInicial());
       // Voltar todos para a sala encerra a partida que estiver aberta.
-      if (acao.tipo === "fecharHub") return certo({ ...estado, fase: "sala", quiz: null });
+      if (acao.tipo === "fecharHub") return certo({ ...estado, fase: "sala", quiz: null, resolucoes: null });
       return certo({ ...estado, fase: "hub" });
     }
 
@@ -152,6 +166,8 @@ export function aplicar(
       if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
       if (acao.tipo === "quizComecar") {
         if (estado.fase !== "hub") return falha("quiz-fechado");
+        // Uma brincadeira de cada vez.
+        if (estado.resolucoes !== null) return falha("quiz-fechado");
         if (estado.quiz !== null && estado.quiz.etapa !== "fim") return falha("quiz-fechado");
         const nova = novaPartida(sorteadas);
         return nova === null ? falha("sem-perguntas") : certo({ ...estado, quiz: comPrazo(nova, agora, tempoMs) });
@@ -164,6 +180,46 @@ export function aplicar(
       }
       const quiz = acao.tipo === "quizRevelar" ? revelar(estado.quiz) : avancar(estado.quiz);
       return quiz === null ? falha("quiz-fechado") : certo({ ...estado, quiz: comPrazo(quiz, agora, tempoMs) });
+    }
+
+    case "resolucoesEscrever":
+    case "resolucoesPalpitar": {
+      if (meu === null) return falha("sem-lugar");
+      if (!meu.pronta) return falha("avatar-incompleto");
+      if (estado.resolucoes === null) return falha("resolucoes-fechadas");
+      const etapa = acao.tipo === "resolucoesEscrever" ? "escrever" : "adivinhar";
+      if (estado.resolucoes.etapa !== etapa) return falha("resolucoes-fechadas");
+      const jogo =
+        acao.tipo === "resolucoesEscrever"
+          ? escrever(estado.resolucoes, eu as string, acao.textos)
+          : palpitar(estado.resolucoes, eu as string, acao.palpites);
+      return jogo === null ? falha("acao-invalida") : certo({ ...estado, resolucoes: jogo });
+    }
+
+    case "resolucoesComecar":
+    case "resolucoesDistribuir":
+    case "resolucoesRevelar":
+    case "resolucoesAvancar":
+    case "resolucoesEncerrar": {
+      if (meu === null) return falha("sem-lugar");
+      if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
+      if (acao.tipo === "resolucoesComecar") {
+        // Uma brincadeira de cada vez, e só com as brincadeiras abertas.
+        if (estado.fase !== "hub" || estado.quiz !== null || estado.resolucoes !== null) {
+          return falha("resolucoes-fechadas");
+        }
+        return certo({ ...estado, resolucoes: novoJogo() });
+      }
+      const jogo = estado.resolucoes;
+      if (jogo === null) return falha("resolucoes-fechadas");
+      if (acao.tipo === "resolucoesEncerrar") return certo({ ...estado, resolucoes: null });
+      if (acao.tipo === "resolucoesDistribuir") {
+        if (jogo.etapa !== "escrever") return falha("resolucoes-fechadas");
+        const distribuido = distribuir(jogo, aleatorio);
+        return distribuido === null ? falha("faltam-autores") : certo({ ...estado, resolucoes: distribuido });
+      }
+      const seguinte = acao.tipo === "resolucoesRevelar" ? revelarSemEsperar(jogo) : avancarResolucoes(jogo);
+      return seguinte === null ? falha("resolucoes-fechadas") : certo({ ...estado, resolucoes: seguinte });
     }
   }
 }
@@ -186,6 +242,7 @@ export function visaoPublica(
     fase: estado.fase,
     voce,
     quiz: estado.quiz === null ? null : visaoDoQuiz(estado.quiz, voce, agora),
+    resolucoes: estado.resolucoes === null ? null : visaoDasResolucoes(estado.resolucoes, voce),
     pessoas: participantes.map((p) => {
       const lugar = estado.lugares[p.id];
       return {

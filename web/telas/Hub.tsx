@@ -6,6 +6,7 @@ import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
 import { comArtigo, deFulano } from "../textos";
 import { QuizRegras } from "./QuizRegras";
+import { ResolucoesRegras } from "./ResolucoesRegras";
 import { ListaDaSala } from "./Sala";
 import { euNaFesta, type PropsDeTela } from "./tipos";
 
@@ -14,11 +15,12 @@ export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { ao
   const [jogo, setJogo] = useState<Jogo | null>(null);
   const [vendoSala, setVendoSala] = useState(false);
   const [saindo, setSaindo] = useState(false);
-  /** A Retrospectiva já tem tela própria (as regras); as outras brincadeiras ainda mostram "Em preparação". */
-  const [lendoRegras, setLendoRegras] = useState(false);
+  /** As brincadeiras prontas abrem a tela de regras; as outras ainda mostram "Em preparação". */
+  const [regras, setRegras] = useState<"retrospectiva" | "resolucoes" | null>(null);
   const eu = euNaFesta(estado);
   if (eu === undefined) return null;
-  if (lendoRegras) return <QuizRegras estado={estado} agir={agir} aoVoltar={() => setLendoRegras(false)} />;
+  if (regras === "retrospectiva") return <QuizRegras estado={estado} agir={agir} aoVoltar={() => setRegras(null)} />;
+  if (regras === "resolucoes") return <ResolucoesRegras estado={estado} agir={agir} aoVoltar={() => setRegras(null)} />;
   const prontas = estado.pessoas.filter((p) => p.pronta);
 
   return (
@@ -61,7 +63,7 @@ export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { ao
             type="button"
             className="jogo"
             style={{ "--cor": j.cor } as CSSProperties}
-            onClick={() => (j.id === "retrospectiva" ? setLendoRegras(true) : setJogo(j))}
+            onClick={() => (j.id === "retrospectiva" || j.id === "resolucoes" ? setRegras(j.id) : setJogo(j))}
           >
             <span className="icone" aria-hidden="true">
               {j.icone}

@@ -236,3 +236,40 @@ test("quiz: esgotado o tempo, a resposta aparece sozinha para todos, mesmo sem n
     await rapido.fechar();
   }
 });
+
+test("resoluções: cada celular recebe só as resoluções dos outros, e todos veem a mesma revelação", async () => {
+  const s = await novoServidor();
+  const ana = novoCelular(s, "sessao-da-ana");
+  const beto = novoCelular(s, "sessao-do-beto");
+  const pronto = (pessoa: string, amuleto: "roma" | "uva") =>
+    [
+      { tipo: "entrar", pessoa },
+      { tipo: "escolherAmuleto", amuleto },
+      { tipo: "escolherCor", cor: "rosa" },
+      { tipo: "confirmar" },
+    ] as const;
+  for (const acao of pronto("ana", "roma")) expect(await ana.agir(acao)).toEqual({ ok: true });
+  for (const acao of pronto("beto", "uva")) expect(await beto.agir(acao)).toEqual({ ok: true });
+  expect(await ana.agir({ tipo: "abrirHub" })).toEqual({ ok: true });
+  expect(await ana.agir({ tipo: "resolucoesComecar" })).toEqual({ ok: true });
+  expect(await ana.agir({ tipo: "resolucoesEscrever", textos: ["segredo da ana 1", "segredo da ana 2", "segredo da ana 3"] })).toEqual({ ok: true });
+  expect(await beto.agir({ tipo: "resolucoesEscrever", textos: ["promessa do beto 1", "promessa do beto 2", "promessa do beto 3"] })).toEqual({ ok: true });
+  const antes = await beto.estado((e) => e.resolucoes?.escreveram.length === 2);
+  expect(JSON.stringify(antes)).not.toContain("segredo da ana");
+
+  expect(await ana.agir({ tipo: "resolucoesDistribuir" })).toEqual({ ok: true });
+  const doBeto = await beto.estado((e) => e.resolucoes?.etapa === "adivinhar");
+  const daAna = await ana.estado((e) => e.resolucoes?.etapa === "adivinhar");
+  expect(doBeto.resolucoes?.recebidas.map((r) => r.texto).sort()).toEqual(["segredo da ana 1", "segredo da ana 2", "segredo da ana 3"]);
+  expect(daAna.resolucoes?.recebidas.every((r) => r.texto.startsWith("promessa do beto"))).toBe(true);
+
+  const palpites = (e: EstadoPublico, em: string) => Object.fromEntries((e.resolucoes?.recebidas ?? []).map((r) => [r.id, em]));
+  expect(await beto.agir({ tipo: "resolucoesPalpitar", palpites: palpites(doBeto, "ana") })).toEqual({ ok: true });
+  expect(await ana.agir({ tipo: "resolucoesPalpitar", palpites: palpites(daAna, "beto") })).toEqual({ ok: true });
+  const fechada = await beto.estado((e) => e.resolucoes?.etapa === "revelar");
+  expect(fechada.resolucoes?.naMesa).toMatchObject({ numero: 1, total: 6, aberta: false, autor: null });
+  expect(await beto.agir({ tipo: "resolucoesAvancar" })).toEqual({ ok: false, motivo: "so-quem-conduz" });
+  expect(await ana.agir({ tipo: "resolucoesAvancar" })).toEqual({ ok: true });
+  const aberta = await beto.estado((e) => e.resolucoes?.naMesa?.aberta === true);
+  expect(aberta.resolucoes?.naMesa?.acertou).toBe(true);
+});
