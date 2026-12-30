@@ -980,4 +980,3 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 .quiz .vencedores { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 22px 0 0; }
 .quiz .vencedores .avatar.grande { margin-bottom: 14px; }
 .quiz .manchete { text-align: center; text-wrap: balance; font: 700 27px/1.2 var(--titulo); }
-.quiz .revelar { margin: 4px 0 8px; }

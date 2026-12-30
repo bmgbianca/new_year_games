@@ -147,7 +147,7 @@ function Cronometro({ resta }: { resta: number }) {
 }
 
 /** A pergunta aberta: foto, pergunta e o jeito de responder. */
-function Pergunta({ estado, quiz, eu, agir }: Pedaco) {
+function Pergunta({ estado, quiz, agir }: Pedaco) {
   const resta = useResta(quiz.restaMs);
   const [rascunho, setRascunho] = useState("");
   const [trocando, setTrocando] = useState(false);
@@ -191,13 +191,6 @@ function Pergunta({ estado, quiz, eu, agir }: Pedaco) {
       <p className="contagem" role="status">
         {quiz.responderam.length} de {jogando} já {quiz.responderam.length === 1 ? "respondeu" : "responderam"}
       </p>
-
-      {/* Fica no corpo da página, e não no rodapé fixo, para não cobrir os meses e as opções de quem conduz. */}
-      {eu.conduz && (
-        <button type="button" className="botao-leve largo revelar" onClick={() => void agir({ tipo: "quizRevelar" })}>
-          Mostrar a resposta agora
-        </button>
-      )}
 
       <div className="empurra">
         {respondida ? (
