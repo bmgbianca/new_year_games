@@ -287,12 +287,14 @@ function Revelada({ estado, quiz, eu, agir }: Pedaco) {
         <svg className="selo" viewBox="0 0 24 24" aria-hidden="true">
           <path d={acertei ? "M5 12.5l4.5 4.5L19 7.5" : "M6.5 6.5l11 11M17.5 6.5l-11 11"} />
         </svg>
-        <b>{acertei ? "Você acertou!" : semResposta ? "Ficou em branco" : "Você errou"}</b>
-        <small>
-          {semResposta
-            ? "Você não respondeu a tempo."
-            : `Sua resposta: ${legivel(quiz.pergunta, quiz.minhaResposta as string)}`}
-        </small>
+        <span className="dizeres">
+          <b>{acertei ? "Você acertou!" : semResposta ? "Ficou em branco" : "Você errou!"}</b>
+          <small>
+            {semResposta
+              ? "Você não respondeu a tempo."
+              : `Sua resposta: ${legivel(quiz.pergunta, quiz.minhaResposta as string)}`}
+          </small>
+        </span>
       </div>
 
       <div className="cartao">

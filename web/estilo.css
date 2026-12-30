@@ -944,22 +944,23 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 .quiz .cartao b { display: block; margin-top: 4px; overflow-wrap: anywhere; font: 700 27px/1.15 var(--titulo); }
 /* O resultado de quem olha a tela: o maior bloco da resposta revelada. */
 .quiz .resultado {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
   margin-top: 20px;
-  padding: 16px 16px 18px;
+  padding: 12px 16px;
   border: 3px solid var(--tinta);
   border-radius: 22px;
-  text-align: center;
+  text-align: left;
   box-shadow: 0 5px 0 var(--tinta);
 }
+.quiz .resultado .dizeres { display: grid; gap: 2px; min-width: 0; }
 .quiz .resultado.acertou { background: var(--verde); }
 .quiz .resultado.errou { background: var(--vermelho); }
 .quiz .resultado .selo {
+  flex: none;
   width: 46px;
   height: 46px;
-  margin-bottom: 6px;
   padding: 7px;
   border: 3px solid var(--tinta);
   border-radius: 50%;
@@ -970,7 +971,7 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
   stroke-linejoin: round;
   background: var(--papel);
 }
-.quiz .resultado b { font: 700 29px/1.1 var(--titulo); }
+.quiz .resultado b { font: 700 26px/1.1 var(--titulo); }
 .quiz .resultado small { overflow-wrap: anywhere; font: 600 17px/1.3 var(--titulo); }
 .quiz .resultado + .cartao { margin-top: 14px; box-shadow: none; }
 .quiz .contagem { margin: 16px 0 8px; text-align: center; font-size: 16.5px; color: var(--suave); }
