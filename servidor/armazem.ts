@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { ehAmuleto, ehCor } from "../compartilhado/catalogo";
 import { BRINCADEIRAS, type Campeoes, type Participante } from "../compartilhado/tipos";
 import { estadoInicial, type EstadoFesta, type Lugar } from "./festa";
+import { lerLeilao } from "./leilao/jogo";
 import { lerPartida } from "./quiz/partida";
 import { lerJogo } from "./resolucoes/jogo";
 
@@ -44,7 +45,7 @@ export function carregar(arquivo: string, participantes: Participante[]): Estado
   }
   if (typeof bruto !== "object" || bruto === null) return estadoInicial();
 
-  const { fase, lugares, quiz, resolucoes, campeoes } = bruto as Record<string, unknown>;
+  const { fase, lugares, quiz, resolucoes, leilao, campeoes } = bruto as Record<string, unknown>;
   const estado = estadoInicial();
   estado.campeoes = lerCampeoes(campeoes, participantes);
   if (fase === "hub") estado.fase = "hub";
@@ -52,6 +53,7 @@ export function carregar(arquivo: string, participantes: Participante[]): Estado
   if (estado.fase === "hub") estado.quiz = lerPartida(quiz);
   // Uma brincadeira de cada vez: com uma partida do quiz retomada, não há resoluções.
   if (estado.fase === "hub" && estado.quiz === null) estado.resolucoes = lerJogo(resolucoes);
+  if (estado.fase === "hub" && estado.quiz === null && estado.resolucoes === null) estado.leilao = lerLeilao(leilao);
   if (typeof lugares !== "object" || lugares === null) return estado;
 
   const sessoes = new Set<string>();

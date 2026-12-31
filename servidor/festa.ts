@@ -15,6 +15,19 @@ import {
   type EstadoQuiz,
 } from "./quiz/partida";
 import type { Pergunta } from "./quiz/perguntas";
+import { TEMPO_POR_LANCE_MS } from "../compartilhado/leilao";
+import {
+  avancar as avancarLeilao,
+  comPrazo as comPrazoDeLance,
+  darLance,
+  novoLeilao,
+  revelar as revelarLances,
+  tempoEsgotado as lancesEsgotados,
+  todosDeramLance,
+  vencedores as vencedoresDoLeilao,
+  visaoDoLeilao,
+  type EstadoLeilao,
+} from "./leilao/jogo";
 import { TEMPO_POR_VOTACAO_MS } from "../compartilhado/resolucoes";
 import {
   avancar as avancarResolucoes,
@@ -47,6 +60,8 @@ export interface EstadoFesta {
   quiz: EstadoQuiz | null;
   /** "De quem é a resolução?" em andamento (só com as brincadeiras abertas), ou null. */
   resolucoes: EstadoResolucoes | null;
+  /** O "Leilão da Sorte" em andamento (só com as brincadeiras abertas), ou null. */
+  leilao: EstadoLeilao | null;
   /** Quem ganhou cada brincadeira que chegou ao resultado. Só "recomeçar" apaga. */
   campeoes: Campeoes;
 }
@@ -54,7 +69,7 @@ export interface EstadoFesta {
 export type Resultado = { ok: true; estado: EstadoFesta } | { ok: false; motivo: Motivo };
 
 export function estadoInicial(): EstadoFesta {
-  return { fase: "sala", lugares: {}, quiz: null, resolucoes: null, campeoes: {} };
+  return { fase: "sala", lugares: {}, quiz: null, resolucoes: null, leilao: null, campeoes: {} };
 }
 
 export function pessoaDaSessao(estado: EstadoFesta, sessao: string): string | null {
@@ -87,7 +102,9 @@ export function aplicar(
     tempoMs?: number;
     /** Quanto tempo cada votação das resoluções fica aberta. */
     tempoDeVotoMs?: number;
-    /** O sorteio de quem chama (para a ordem das cartas das resoluções). */
+    /** Quanto tempo cada carta do leilão fica aberta para lances. */
+    tempoDeLanceMs?: number;
+    /** O sorteio de quem chama (ordem das cartas das resoluções e do leilão, e os desempates do leilão). */
     aleatorio?: () => number;
   } = {},
 ): Resultado {
@@ -96,6 +113,7 @@ export function aplicar(
     agora = Date.now(),
     tempoMs = TEMPO_POR_PERGUNTA_MS,
     tempoDeVotoMs = TEMPO_POR_VOTACAO_MS,
+    tempoDeLanceMs = TEMPO_POR_LANCE_MS,
     aleatorio = Math.random,
   } = extras;
   const eu = pessoaDaSessao(estado, sessao);
@@ -161,7 +179,7 @@ export function aplicar(
       if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
       if (acao.tipo === "recomecar") return certo(estadoInicial());
       // Voltar todos para a sala encerra a partida que estiver aberta.
-      if (acao.tipo === "fecharHub") return certo({ ...estado, fase: "sala", quiz: null, resolucoes: null });
+      if (acao.tipo === "fecharHub") return certo({ ...estado, fase: "sala", quiz: null, resolucoes: null, leilao: null });
       return certo({ ...estado, fase: "hub" });
     }
 
@@ -187,7 +205,7 @@ export function aplicar(
       if (acao.tipo === "quizComecar") {
         if (estado.fase !== "hub") return falha("quiz-fechado");
         // Uma brincadeira de cada vez.
-        if (estado.resolucoes !== null) return falha("quiz-fechado");
+        if (estado.resolucoes !== null || estado.leilao !== null) return falha("quiz-fechado");
         if (estado.quiz !== null && estado.quiz.etapa !== "fim") return falha("quiz-fechado");
         const nova = novaPartida(sorteadas);
         return nova === null ? falha("sem-perguntas") : certo({ ...estado, quiz: comPrazo(nova, agora, tempoMs) });
@@ -238,7 +256,7 @@ export function aplicar(
       if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
       if (acao.tipo === "resolucoesComecar") {
         // Uma brincadeira de cada vez, e só com as brincadeiras abertas.
-        if (estado.fase !== "hub" || estado.quiz !== null || estado.resolucoes !== null) {
+        if (estado.fase !== "hub" || estado.quiz !== null || estado.resolucoes !== null || estado.leilao !== null) {
           return falha("resolucoes-fechadas");
         }
         return certo({ ...estado, resolucoes: novoJogo() });
@@ -260,14 +278,60 @@ export function aplicar(
       // A carta seguinte abre com o tempo cheio.
       return certo({ ...estado, campeoes, resolucoes: comPrazoDeVoto(seguinte, agora, tempoDeVotoMs) });
     }
+
+    case "leilaoLance": {
+      if (meu === null) return falha("sem-lugar");
+      if (!meu.pronta) return falha("avatar-incompleto");
+      if (estado.leilao === null || estado.leilao.etapa !== "lance") return falha("leilao-fechado");
+      // O lance que chega depois do tempo não entra: o relógio do servidor já vai revelar.
+      if (lancesEsgotados(estado.leilao, agora)) return falha("leilao-fechado");
+      const leilao = darLance(estado.leilao, eu as string, acao.valor);
+      return leilao === null ? falha("acao-invalida") : certo({ ...estado, leilao });
+    }
+
+    case "leilaoComecar":
+    case "leilaoRevelar":
+    case "leilaoAvancar":
+    case "leilaoEncerrar": {
+      if (meu === null) return falha("sem-lugar");
+      if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
+      /** Quem está pronto, na ordem da lista de participantes. */
+      const prontos = participantes.map((p) => p.id).filter((p) => estado.lugares[p]?.pronta);
+      if (acao.tipo === "leilaoComecar") {
+        // Uma brincadeira de cada vez, e só com as brincadeiras abertas.
+        if (estado.fase !== "hub" || estado.quiz !== null || estado.resolucoes !== null || estado.leilao !== null) {
+          return falha("leilao-fechado");
+        }
+        const novo = novoLeilao(prontos, aleatorio);
+        return novo === null ? falha("faltam-jogadores") : certo({ ...estado, leilao: comPrazoDeLance(novo, agora, tempoDeLanceMs) });
+      }
+      const leilao = estado.leilao;
+      if (leilao === null) return falha("leilao-fechado");
+      if (acao.tipo === "leilaoEncerrar") return certo({ ...estado, leilao: null });
+      if (acao.tipo === "leilaoRevelar") {
+        const revelado = revelarLances(leilao, aleatorio);
+        if (revelado === null) return falha("leilao-fechado");
+        // Antes de o tempo acabar, os lances só são revelados com todos os jogadores presentes tendo dado lance.
+        return todosDeramLance(leilao, prontos) ? certo({ ...estado, leilao: revelado }) : falha("faltam-lances");
+      }
+      const seguinte = avancarLeilao(leilao);
+      if (seguinte === null) return falha("leilao-fechado");
+      // Chegou ao resultado: quem ganhou fica guardado para o painel de brincadeiras.
+      const campeoes = seguinte.etapa === "fim" ? { ...estado.campeoes, leilao: vencedoresDoLeilao(seguinte) } : estado.campeoes;
+      // A carta seguinte abre com o tempo cheio.
+      return certo({ ...estado, campeoes, leilao: comPrazoDeLance(seguinte, agora, tempoDeLanceMs) });
+    }
   }
 }
 
 /**
- * Chamado pelo relógio do servidor: se o tempo da pergunta aberta (ou da votação aberta) acabou,
- * a resposta (ou quem escreveu) aparece.
+ * Chamado pelo relógio do servidor: se o tempo da pergunta aberta (ou da votação, ou dos lances)
+ * acabou, a resposta (ou quem escreveu, ou os lances) aparece.
  */
-export function esgotarTempo(estado: EstadoFesta, agora: number): EstadoFesta {
+export function esgotarTempo(estado: EstadoFesta, agora: number, aleatorio: () => number = Math.random): EstadoFesta {
+  if (estado.leilao !== null && lancesEsgotados(estado.leilao, agora)) {
+    return { ...estado, leilao: revelarLances(estado.leilao, aleatorio) ?? estado.leilao };
+  }
   if (estado.quiz !== null && tempoEsgotado(estado.quiz, agora)) {
     return { ...estado, quiz: revelar(estado.quiz) ?? estado.quiz };
   }
@@ -281,6 +345,7 @@ export function esgotarTempo(estado: EstadoFesta, agora: number): EstadoFesta {
 export function proximoPrazo(estado: EstadoFesta): number | null {
   if (estado.quiz?.etapa === "pergunta" && estado.quiz.prazo !== null) return estado.quiz.prazo;
   if (estado.resolucoes?.etapa === "votar" && estado.resolucoes.prazo !== null) return estado.resolucoes.prazo;
+  if (estado.leilao?.etapa === "lance" && estado.leilao.prazo !== null) return estado.leilao.prazo;
   return null;
 }
 
@@ -298,6 +363,7 @@ export function visaoPublica(
     campeoes: estado.campeoes,
     quiz: estado.quiz === null ? null : visaoDoQuiz(estado.quiz, voce, agora),
     resolucoes: estado.resolucoes === null ? null : visaoDasResolucoes(estado.resolucoes, voce, agora),
+    leilao: estado.leilao === null ? null : visaoDoLeilao(estado.leilao, voce, agora),
     pessoas: participantes.map((p) => {
       const lugar = estado.lugares[p.id];
       return {

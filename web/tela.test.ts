@@ -18,7 +18,7 @@ function estado(fase: Fase, eu: Partial<PessoaPublica> | null): EstadoPublico {
     ausente: false,
     ...eu,
   };
-  return { fase, voce: eu === null ? null : "ana", pessoas: [ana], quiz: null, resolucoes: null, campeoes: {} };
+  return { fase, voce: eu === null ? null : "ana", pessoas: [ana], quiz: null, resolucoes: null, leilao: null, campeoes: {} };
 }
 
 const pronta = { amuleto: "roma", cor: "rosa", pronta: true } as const;
@@ -71,4 +71,10 @@ test("com a brincadeira das resoluções aberta, todos vão para a tela dela", (
   };
   expect(telaAtual("ligada", { ...prontaNoHub, resolucoes: jogo }, L)).toBe("resolucoes");
   expect(telaAtual("ligada", { ...estado("hub", null), resolucoes: jogo }, L)).toBe("quem");
+});
+
+test("com o leilão aberto, todos vão para a tela dele", () => {
+  const leilao = { etapa: "lance" } as EstadoPublico["leilao"];
+  expect(telaAtual("ligada", { ...prontaNoHub, leilao }, L)).toBe("leilao");
+  expect(telaAtual("ligada", { ...estado("hub", null), leilao }, L)).toBe("quem");
 });

@@ -32,3 +32,15 @@ export function quemGanhou(vencedores: Nomeada[]): string {
   if (vencedores.length === 1) return `${comArtigoNoInicio(primeiro)} ganhou!`;
   return `Empate: ${juntar(vencedores.map(comArtigo))}`;
 }
+
+/** O dinheiro do leilão: "R$ 1.000". */
+export const reais = (valor: number): string => `R$ ${String(valor).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+
+/** Um total de pontos: "175 pontos", "1 ponto", "−50 pontos". */
+export function emPontos(pontos: number): string {
+  const modulo = Math.abs(pontos);
+  return `${pontos < 0 ? "−" : ""}${modulo} ${modulo === 1 ? "ponto" : "pontos"}`;
+}
+
+/** Os pontos impressos numa carta, sempre com sinal: "+50 pontos", "−25 pontos". */
+export const pontosDaCarta = (pontos: number): string => (pontos < 0 ? emPontos(pontos) : `+${emPontos(pontos)}`);

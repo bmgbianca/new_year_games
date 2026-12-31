@@ -312,3 +312,31 @@ test("resoluções: esgotado o tempo da votação, o autor aparece sozinho para 
     await rapido.fechar();
   }
 });
+
+test("leilão: lances secretos entre os celulares, e passado o tempo o servidor revela sozinho", async () => {
+  const rapido = await subir({ tempoDeLanceMs: 200 });
+  const ana = celular(rapido.url, "sessao-da-ana");
+  const beto = celular(rapido.url, "sessao-do-beto");
+  try {
+    for (const acao of pronto("ana", "roma")) expect(await ana.agir(acao)).toEqual({ ok: true });
+    for (const acao of pronto("beto", "uva")) expect(await beto.agir(acao)).toEqual({ ok: true });
+    expect(await ana.agir({ tipo: "abrirHub" })).toEqual({ ok: true });
+    expect(await beto.agir({ tipo: "leilaoComecar" })).toEqual({ ok: false, motivo: "so-quem-conduz" });
+    expect(await ana.agir({ tipo: "leilaoComecar" })).toEqual({ ok: true });
+    const aberta = await beto.estado((e) => e.leilao?.etapa === "lance");
+    expect(aberta.leilao).toMatchObject({ rodada: 1, total: 12, meuSaldo: 1000, jogadores: ["ana", "beto"] });
+    expect(aberta.leilao?.restaMs).toBeLessThanOrEqual(200);
+
+    expect(await ana.agir({ tipo: "leilaoLance", valor: 777 })).toEqual({ ok: true });
+    const doBeto = await beto.estado((e) => e.leilao?.deramLance.length === 1);
+    expect(JSON.stringify(doBeto)).not.toContain("777");
+
+    const revelada = await beto.estado((e) => e.leilao?.etapa === "revelar");
+    expect(revelada.leilao?.arremate?.lances).toContainEqual(expect.objectContaining({ pessoa: "ana", valor: 777 }));
+    expect(revelada.leilao?.arremate?.lances).toContainEqual(expect.objectContaining({ pessoa: "beto", emBranco: true }));
+  } finally {
+    ana.fechar();
+    beto.fechar();
+    await rapido.fechar();
+  }
+});

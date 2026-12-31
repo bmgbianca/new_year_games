@@ -5,6 +5,7 @@ import { beforeEach, expect, test } from "vitest";
 import type { Participante } from "../compartilhado/tipos";
 import { carregar, salvar } from "./armazem";
 import { estadoInicial, type EstadoFesta } from "./festa";
+import { novoLeilao } from "./leilao/jogo";
 
 const P: Participante[] = [
   { id: "ana", nome: "Ana", artigo: "a", foto: null, conduz: true },
@@ -15,6 +16,7 @@ const P: Participante[] = [
 const comHubAberto: EstadoFesta = {
   quiz: null,
   resolucoes: null,
+  leilao: null,
   campeoes: {},
   fase: "hub",
   lugares: {
@@ -80,6 +82,7 @@ test("descarta o que não vale e mantém o resto", () => {
   expect(carregar(arq, P)).toEqual({
     quiz: null,
     resolucoes: null,
+    leilao: null,
     campeoes: {},
     fase: "sala",
     lugares: { ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true } },
@@ -158,4 +161,17 @@ test("vencedores gravados fora do formato são descartados, e arquivo antigo car
   expect(carregar(arq, P).campeoes).toEqual({ retrospectiva: ["beto"] });
   writeFileSync(arq, JSON.stringify({ fase: "hub", lugares: {}, quiz: null, resolucoes: null }));
   expect(carregar(arq, P).campeoes).toEqual({});
+});
+
+test("o leilão sobrevive a um reinício, e some com a sala fechada ou fora do formato", () => {
+  const leilao = novoLeilao(["ana", "beto"], () => 0);
+  if (leilao === null) throw new Error("o leilão de teste não começou");
+  salvar(arq, { ...comHubAberto, leilao });
+  expect(carregar(arq, P).leilao).toEqual(leilao);
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, fase: "sala", leilao }));
+  expect(carregar(arq, P).leilao).toBeNull();
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, leilao: { etapa: "lance" } }));
+  expect(carregar(arq, P).leilao).toBeNull();
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, campeoes: { leilao: ["ana"] } }));
+  expect(carregar(arq, P).campeoes).toEqual({ leilao: ["ana"] });
 });

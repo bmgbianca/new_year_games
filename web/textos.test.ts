@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { comArtigo, comArtigoNoInicio, deFulano, quemGanhou, souFulano } from "./textos";
+import { comArtigo, comArtigoNoInicio, deFulano, emPontos, pontosDaCarta, quemGanhou, reais, souFulano } from "./textos";
 
 test("o botão de confirmação leva o artigo de cada pessoa", () => {
   expect(souFulano({ nome: "Denise", artigo: "a" })).toBe("Sou a Denise!");
@@ -29,4 +29,20 @@ test("quem ganhou uma brincadeira, para o painel", () => {
   expect(quemGanhou([bianca, lucas])).toBe("Empate: a Bianca e o Lucas");
   expect(quemGanhou([bianca, lucas, talita])).toBe("Empate: a Bianca, o Lucas e a Talita");
   expect(quemGanhou([])).toBe("Terminou sem vencedor");
+});
+
+test("dinheiro do leilão, com ponto de milhar", () => {
+  expect(reais(0)).toBe("R$ 0");
+  expect(reais(850)).toBe("R$ 850");
+  expect(reais(1000)).toBe("R$ 1.000");
+  expect(reais(1234567)).toBe("R$ 1.234.567");
+});
+
+test("pontos de uma carta levam sinal; o total só leva sinal se for negativo", () => {
+  expect(pontosDaCarta(50)).toBe("+50 pontos");
+  expect(pontosDaCarta(-25)).toBe("−25 pontos");
+  expect(emPontos(175)).toBe("175 pontos");
+  expect(emPontos(1)).toBe("1 ponto");
+  expect(emPontos(0)).toBe("0 pontos");
+  expect(emPontos(-50)).toBe("−50 pontos");
 });

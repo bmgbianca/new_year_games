@@ -4,9 +4,10 @@ import { JOGOS, type Jogo } from "../jogos";
 import { Contagem } from "../pecas/Contagem";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
-import type { Brincadeira } from "../../compartilhado/tipos";
+import { BRINCADEIRAS, type Brincadeira } from "../../compartilhado/tipos";
 import { comArtigo, deFulano, quemGanhou } from "../textos";
 import { QuizRegras } from "./QuizRegras";
+import { LeilaoRegras } from "./LeilaoRegras";
 import { ResolucoesRegras } from "./ResolucoesRegras";
 import { ListaDaSala } from "./Sala";
 import { euNaFesta, type PropsDeTela } from "./tipos";
@@ -17,11 +18,12 @@ export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { ao
   const [vendoSala, setVendoSala] = useState(false);
   const [saindo, setSaindo] = useState(false);
   /** As brincadeiras prontas abrem a tela de regras; as outras ainda mostram "Em preparação". */
-  const [regras, setRegras] = useState<"retrospectiva" | "resolucoes" | null>(null);
+  const [regras, setRegras] = useState<Brincadeira | null>(null);
   const eu = euNaFesta(estado);
   if (eu === undefined) return null;
   if (regras === "retrospectiva") return <QuizRegras estado={estado} agir={agir} aoVoltar={() => setRegras(null)} />;
   if (regras === "resolucoes") return <ResolucoesRegras estado={estado} agir={agir} aoVoltar={() => setRegras(null)} />;
+  if (regras === "leilao") return <LeilaoRegras estado={estado} agir={agir} aoVoltar={() => setRegras(null)} />;
   const prontas = estado.pessoas.filter((p) => p.pronta);
   /** Quem ganhou a brincadeira, se ela já foi jogada até o resultado. */
   const resultado = (id: string): string | null => {
@@ -70,7 +72,7 @@ export function Hub({ estado, agir, mudarLocal, aoConduzir }: PropsDeTela & { ao
             type="button"
             className={resultado(j.id) === null ? "jogo" : "jogo jogada"}
             style={{ "--cor": j.cor } as CSSProperties}
-            onClick={() => (j.id === "retrospectiva" || j.id === "resolucoes" ? setRegras(j.id) : setJogo(j))}
+            onClick={() => (BRINCADEIRAS.includes(j.id as Brincadeira) ? setRegras(j.id as Brincadeira) : setJogo(j))}
           >
             <span className="icone" aria-hidden="true">
               {j.icone}

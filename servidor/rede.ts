@@ -24,6 +24,8 @@ export function ligarRede(
     tempoDoQuizMs?: number;
     /** Quanto tempo cada votação das resoluções fica aberta (o padrão são 15 segundos). */
     tempoDeVotoMs?: number;
+    /** Quanto tempo cada carta do leilão fica aberta para lances (o padrão são 30 segundos). */
+    tempoDeLanceMs?: number;
   },
 ): { fechar(): Promise<void> } {
   const io = new Server(http, { maxHttpBufferSize: 10_000 });
@@ -102,6 +104,7 @@ export function ligarRede(
         agora: Date.now(),
         tempoMs: o.tempoDoQuizMs,
         tempoDeVotoMs: o.tempoDeVotoMs,
+        tempoDeLanceMs: o.tempoDeLanceMs,
       });
       if (!resultado.ok) return devolver({ ok: false, motivo: resultado.motivo });
       trocar(resultado.estado);

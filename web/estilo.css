@@ -1206,3 +1206,206 @@ button.pessoa:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tin
 }
 .resolucoes .empurra .contagem { margin: 0 0 10px; }
 .resolucoes .empurra .espera { margin-top: 0; }
+
+/* ---------- Leilão da Sorte (aproveita a base da tela do quiz) ---------- */
+
+/* Uma carta: o nome em cima, o desenho no meio e os pontos embaixo. */
+.carta-leilao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 9px;
+  border: 3px solid var(--tinta);
+  border-radius: 18px;
+  text-align: center;
+  background: var(--papel);
+  box-shadow: 0 4px 0 var(--tinta);
+}
+.carta-leilao .nome {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  min-height: 3.45em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font: 600 14.5px/1.15 var(--titulo);
+}
+.carta-leilao .arte {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 8px;
+  border: 3px solid var(--tinta);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c) 42%, white);
+}
+.carta-leilao .arte svg { display: block; width: 100%; max-width: 104px; height: auto; }
+.carta-leilao .pontos {
+  padding: 2px 6px;
+  border: 2px solid var(--tinta);
+  border-radius: 999px;
+  white-space: nowrap;
+  font: 700 13px var(--titulo);
+  background: var(--amarelo);
+}
+.carta-leilao.azar { background: color-mix(in srgb, var(--vermelho) 16%, white); }
+.carta-leilao.azar .pontos { background: var(--vermelho); }
+
+/* A carta que está em leilão: deitada, para o lance caber na tela sem rolar. */
+.carta-leilao.grande {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 8px 14px;
+  height: auto;
+  padding: 10px;
+  border-radius: 22px;
+  text-align: left;
+  box-shadow: 0 5px 0 var(--tinta);
+}
+.carta-leilao.grande .arte { grid-row: 1 / 3; grid-column: 1; padding: 8px; border-radius: 14px; }
+.carta-leilao.grande .arte svg { max-width: none; }
+.carta-leilao.grande .nome {
+  display: block;
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  min-height: 0;
+  text-wrap: pretty;
+  font-size: 20px;
+  line-height: 1.12;
+}
+.carta-leilao.grande .pontos { grid-row: 2; grid-column: 2; justify-self: start; padding: 2px 14px; font-size: 18px; }
+
+/* Só o desenho com os pontos, para as listas do resultado. */
+.carta-leilao.mini {
+  width: 54px;
+  height: auto;
+  gap: 3px;
+  padding: 4px 4px 5px;
+  border-width: 2px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.carta-leilao.mini .arte { padding: 3px; border-width: 2px; border-radius: 8px; }
+.carta-leilao.mini .pontos { padding: 0; border: 0; font-size: 12.5px; background: none; }
+.carta-leilao.mini.azar .pontos { color: #c62f2f; background: none; }
+
+/* Uma grade de cartas: nas regras e em "Suas cartas". */
+.baralho { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin: 0; padding: 0; list-style: none; }
+.folha .baralho { margin-top: 14px; }
+
+/* O saldo e as cartas de quem olha: só aparecem neste celular. */
+.leilao .vez { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
+.leilao .vez .andamento { flex: none; margin: 0; white-space: nowrap; background: var(--laranja); }
+.leilao .vez .cronometro { flex: 1; margin: 0; }
+.leilao .carteira {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 8px 16px;
+  border: 3px solid var(--tinta);
+  border-radius: 18px;
+  text-align: left;
+  color: var(--tinta);
+  background: var(--amarelo);
+  box-shadow: 0 4px 0 var(--tinta);
+  cursor: pointer;
+}
+.leilao .carteira:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tinta); }
+.leilao .carteira span:last-child { text-align: right; }
+.leilao .carteira small { display: block; font: 600 12.5px var(--titulo); letter-spacing: 0.05em; text-transform: uppercase; }
+.leilao .carteira b { display: block; font: 700 20px/1.15 var(--titulo); font-variant-numeric: tabular-nums; }
+.leilao .carteira span:last-child b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+/* A carta da vez e o lance. */
+.leilao .regra { margin-top: 10px; text-align: center; text-wrap: balance; font-size: 16.5px; line-height: 1.35; color: var(--suave); }
+.leilao .regra.azar {
+  padding: 6px 10px;
+  font-size: 15.5px;
+  border: 2px dashed var(--tinta);
+  border-radius: 14px;
+  font-weight: 700;
+  color: var(--tinta);
+  background: color-mix(in srgb, var(--vermelho) 30%, white);
+}
+.leilao .lance { position: relative; display: block; margin-top: 14px; }
+.leilao .lance span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 18px;
+  display: grid;
+  place-items: center;
+  font: 700 24px var(--titulo);
+  color: var(--suave);
+}
+.leilao .lance .campo { margin-top: 0; padding-left: 62px; font: 700 28px var(--titulo); font-variant-numeric: tabular-nums; }
+.leilao .atalhos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.leilao .atalhos button {
+  min-height: 46px;
+  padding: 0 2px;
+  border: 2px solid var(--tinta);
+  border-radius: 14px;
+  font: 600 16px var(--titulo);
+  color: var(--tinta);
+  background: var(--papel);
+  box-shadow: 0 3px 0 var(--tinta);
+  cursor: pointer;
+}
+.leilao .atalhos button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--tinta); }
+.leilao .erro { margin-top: 10px; text-align: center; font: 600 16.5px var(--titulo); color: #c62f2f; }
+.leilao .cartao { margin-top: 14px; }
+.leilao .miolo > .espera { margin-top: 14px; font-size: 18px; }
+
+/* A contagem fica junto do botão fixo, para nunca se esconder atrás dele. */
+.leilao .empurra:has(.contagem) {
+  padding-top: 38px;
+  background: linear-gradient(180deg, rgba(255, 248, 236, 0), var(--paz) 30px);
+}
+.leilao .empurra .contagem { margin: 0 0 10px; }
+
+/* Os lances revelados. */
+.leilao .manchete { margin-top: 16px; }
+.leilao .sorteio { margin-top: 6px; text-align: center; font-size: 16px; color: var(--suave); }
+.leilao .resultado { margin-top: 14px; }
+.leilao .resultado.sua { background: var(--amarelo); }
+.leilao .lances,
+.leilao .final { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.leilao .lances li,
+.leilao .final li {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 8px 12px 8px 8px;
+  border: 3px solid var(--tinta);
+  border-radius: 20px;
+  background: var(--papel);
+}
+.leilao .lances li.ficou { background: color-mix(in srgb, var(--verde) 38%, white); box-shadow: 0 4px 0 var(--tinta); }
+.leilao .lances li.ficou.azar { background: color-mix(in srgb, var(--vermelho) 32%, white); }
+.leilao .quem { min-width: 0; }
+.leilao .quem b { display: block; overflow-wrap: anywhere; font: 600 19px/1.2 var(--titulo); }
+.leilao .quem small { display: block; overflow-wrap: anywhere; font: 600 14px/1.3 var(--titulo); color: var(--suave); }
+.leilao li.ficou .quem small,
+.leilao li.venceu .quem small { color: var(--tinta); }
+.leilao .lances .valor { white-space: nowrap; font: 700 19px var(--titulo); font-variant-numeric: tabular-nums; }
+
+/* O resultado: quem ganhou, quem ficou de fora e o que cada um arrematou. */
+.leilao .final li.venceu { background: color-mix(in srgb, var(--amarelo) 38%, white); box-shadow: 0 4px 0 var(--tinta); }
+.leilao .final li.fora { border-style: dashed; background: color-mix(in srgb, var(--vermelho) 14%, white); }
+.leilao .final .marca {
+  padding: 2px 10px;
+  border: 2px solid var(--tinta);
+  border-radius: 999px;
+  white-space: nowrap;
+  font: 600 13px var(--titulo);
+  background: var(--vermelho);
+}
+.leilao .final .cartas { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 6px; }

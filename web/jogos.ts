@@ -1,4 +1,4 @@
-/* As brincadeiras do hub. A Retrospectiva e as Resoluções já abrem as regras; o Cinema ainda está "Em preparação". */
+/* As brincadeiras do hub. Cada uma abre a sua tela de regras. */
 export interface Jogo {
   id: string;
   icone: string;
@@ -26,11 +26,11 @@ export const JOGOS: Jogo[] = [
     meta: ["30 min", "Cada um por si"],
   },
   {
-    id: "cinema",
-    icone: "🎬",
+    id: "leilao",
+    icone: "💰",
     cor: "var(--laranja)",
-    titulo: "Linha do Tempo do Cinema",
-    texto: "Encaixe cada filme no lugar certo da sua linha do tempo.",
-    meta: ["30 min", "Em turnos"],
+    titulo: "Leilão da Sorte",
+    texto: "Doze simpatias de Ano Novo vão a leilão. Dê lances secretos e junte pontos.",
+    meta: ["15 min", "Cada um por si"],
   },
 ];

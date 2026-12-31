@@ -44,7 +44,16 @@ export function lerAcao(dados: unknown): Acao | null {
     case "resolucoesLiberar":
     case "resolucoesAvancar":
     case "resolucoesEncerrar":
+    case "leilaoComecar":
+    case "leilaoRevelar":
+    case "leilaoAvancar":
+    case "leilaoEncerrar":
       return { tipo: d.tipo };
+    case "leilaoLance":
+      // Aqui só a forma; se cabe no saldo, quem confere são as regras do jogo.
+      return typeof d.valor === "number" && Number.isInteger(d.valor) && d.valor >= 0 && d.valor <= 1_000_000
+        ? { tipo: "leilaoLance", valor: d.valor }
+        : null;
     case "resolucoesEscrever": {
       // Aqui só a forma; quantas são, se têm texto e se a palavra é uma só, quem confere são as regras do jogo.
       const resolucoes = frases(d.resolucoes);

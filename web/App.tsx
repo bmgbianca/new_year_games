@@ -10,6 +10,7 @@ import { Hub } from "./telas/Hub";
 import { MenuConduzir } from "./telas/MenuConduzir";
 import { Quem } from "./telas/Quem";
 import { Quiz } from "./telas/Quiz";
+import { Leilao } from "./telas/Leilao";
 import { Resolucoes } from "./telas/Resolucoes";
 import { Sala } from "./telas/Sala";
 import { Carregando, SemChave } from "./telas/SemChave";
@@ -29,7 +30,7 @@ export function App() {
   const localAtual = local ?? NO_COMECO;
   const tela = telaAtual(situacao, estado, localAtual);
   // Com as brincadeiras abertas ninguém edita o avatar; ao voltar para a sala, a edição não ressurge.
-  if ((tela === "hub" || tela === "quiz" || tela === "resolucoes") && localAtual.editando) setLocal({ ...localAtual, editando: false });
+  if ((tela === "hub" || tela === "quiz" || tela === "resolucoes" || tela === "leilao") && localAtual.editando) setLocal({ ...localAtual, editando: false });
 
   const eu = estado === null ? undefined : euNaFesta(estado);
   const minhaCor = CORES.find((c) => c.id === eu?.cor);
@@ -62,6 +63,9 @@ export function App() {
     if (!resposta.ok && resposta.motivo === "faltam-respostas") setAviso("Ainda falta alguém responder.");
     if (!resposta.ok && resposta.motivo === "sem-perguntas") setAviso("O quiz ainda não tem perguntas.");
     if (!resposta.ok && resposta.motivo === "faltam-autores") setAviso("Precisa de pelo menos duas pessoas com as resoluções entregues.");
+    if (!resposta.ok && resposta.motivo === "faltam-jogadores") setAviso("O leilão precisa de pelo menos duas pessoas prontas.");
+    if (!resposta.ok && resposta.motivo === "faltam-lances") setAviso("Ainda falta alguém dar lance.");
+    if (!resposta.ok && acao.tipo === "leilaoLance" && resposta.motivo === "leilao-fechado") setAviso("O tempo acabou antes de o lance chegar.");
     return resposta;
   }
 
@@ -79,6 +83,7 @@ export function App() {
     if (tela === "cor") return <Cor {...props} />;
     if (tela === "quiz") return <Quiz {...props} />;
     if (tela === "resolucoes") return <Resolucoes {...props} />;
+    if (tela === "leilao") return <Leilao {...props} />;
     if (tela === "sala") return <Sala {...props} aoConduzir={() => setConduzindo(true)} />;
     return <Hub {...props} aoConduzir={() => setConduzindo(true)} />;
   }

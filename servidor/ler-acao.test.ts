@@ -84,3 +84,16 @@ test("liberar o lugar: de quem é", () => {
   expect(lerAcao({ tipo: "liberarLugar", pessoa: 7 })).toBeNull();
   expect(lerAcao({ tipo: "liberarLugar", pessoa: "a".repeat(65) })).toBeNull();
 });
+
+test("ações do leilão: as sem dados e o lance em reais inteiros", () => {
+  for (const tipo of ["leilaoComecar", "leilaoRevelar", "leilaoAvancar", "leilaoEncerrar"]) {
+    expect(lerAcao({ tipo, sobra: 1 })).toEqual({ tipo });
+  }
+  expect(lerAcao({ tipo: "leilaoLance", valor: 250, sobra: 1 })).toEqual({ tipo: "leilaoLance", valor: 250 });
+  expect(lerAcao({ tipo: "leilaoLance", valor: 0 })).toEqual({ tipo: "leilaoLance", valor: 0 });
+  expect(lerAcao({ tipo: "leilaoLance" })).toBeNull();
+  expect(lerAcao({ tipo: "leilaoLance", valor: "250" })).toBeNull();
+  expect(lerAcao({ tipo: "leilaoLance", valor: 10.5 })).toBeNull();
+  expect(lerAcao({ tipo: "leilaoLance", valor: -1 })).toBeNull();
+  expect(lerAcao({ tipo: "leilaoLance", valor: 1_000_001 })).toBeNull();
+});

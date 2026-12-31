@@ -1,5 +1,6 @@
 import type { AmuletoId, CorId } from "./catalogo";
 import type { QuizPublico } from "./quiz";
+import type { LeilaoPublico } from "./leilao";
 import type { ResolucoesPublico } from "./resolucoes";
 
 export type { AmuletoId, CorId };
@@ -19,8 +20,8 @@ export interface Participante {
 export type Fase = "sala" | "hub";
 
 /** As brincadeiras que têm resultado guardado. */
-export type Brincadeira = "retrospectiva" | "resolucoes";
-export const BRINCADEIRAS: readonly Brincadeira[] = ["retrospectiva", "resolucoes"];
+export type Brincadeira = "retrospectiva" | "resolucoes" | "leilao";
+export const BRINCADEIRAS: readonly Brincadeira[] = ["retrospectiva", "resolucoes", "leilao"];
 
 /** Quem ganhou cada brincadeira já jogada até o resultado (ids). Lista vazia: terminou sem vencedor. */
 export type Campeoes = Partial<Record<Brincadeira, string[]>>;
@@ -55,7 +56,17 @@ export type Acao =
   /** O voto na carta da mesa: quem a pessoa acha que escreveu (id). */
   | { tipo: "resolucoesVotar"; em: string }
   | { tipo: "resolucoesAvancar" }
-  | { tipo: "resolucoesEncerrar" };
+  | { tipo: "resolucoesEncerrar" }
+  /**
+   * O "Leilão da Sorte". Começar, revelar os lances (só com todos tendo dado lance), avançar e
+   * encerrar são de quem conduz.
+   */
+  | { tipo: "leilaoComecar" }
+  /** O lance secreto na carta da mesa, em reais inteiros. */
+  | { tipo: "leilaoLance"; valor: number }
+  | { tipo: "leilaoRevelar" }
+  | { tipo: "leilaoAvancar" }
+  | { tipo: "leilaoEncerrar" };
 
 export type Motivo =
   | "acao-invalida"
@@ -76,6 +87,12 @@ export type Motivo =
   | "resolucoes-fechadas"
   /** Menos de duas pessoas escreveram: não há em quem votar. */
   | "faltam-autores"
+  /** O leilão não está aberto, ou não está na etapa que a ação pede. */
+  | "leilao-fechado"
+  /** Menos de duas pessoas prontas: não há leilão. */
+  | "faltam-jogadores"
+  /** Ainda falta alguém dar lance: os lances só são revelados antes do tempo com todos tendo dado. */
+  | "faltam-lances"
   /** Só o celular produz este: a ação nem chegou ao servidor. */
   | "sem-conexao";
 
@@ -103,6 +120,8 @@ export interface EstadoPublico {
   quiz: QuizPublico | null;
   /** "De quem é a resolução?" em andamento, ou null. */
   resolucoes: ResolucoesPublico | null;
+  /** O "Leilão da Sorte" em andamento, ou null. */
+  leilao: LeilaoPublico | null;
   /** Quem ganhou cada brincadeira já terminada, para o painel de brincadeiras. */
   campeoes: Campeoes;
 }

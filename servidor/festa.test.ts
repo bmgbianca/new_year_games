@@ -716,3 +716,148 @@ describe("resoluções", () => {
     expect(motivo(tresNoHub, "s1", { tipo: "resolucoesEncerrar" })).toBe("resolucoes-fechadas");
   });
 });
+
+describe("leilão", () => {
+  /** Ana (s1, conduz), Beto (s2) e Caio (s3) prontos, com as brincadeiras abertas. */
+  const tresNoHub = seguir(
+    [
+      ["s2", { tipo: "escolherAmuleto", amuleto: "uva" }],
+      ["s2", { tipo: "escolherCor", cor: "azul" }],
+      ["s2", { tipo: "confirmar" }],
+      ["s3", { tipo: "entrar", pessoa: "caio" }],
+      ["s3", { tipo: "escolherAmuleto", amuleto: "ondas" }],
+      ["s3", { tipo: "escolherCor", cor: "verde" }],
+      ["s3", { tipo: "confirmar" }],
+      ["s1", { tipo: "abrirHub" }],
+    ],
+    comAnaEBeto,
+  );
+  /** Começa no instante 1000, com a carta das 7 ondas primeiro e uma carta de azar em segundo. */
+  const comecado = ((): EstadoFesta => {
+    const r = aplicar(tresNoHub, "s1", { tipo: "leilaoComecar" }, P, { agora: 1_000 });
+    if (!r.ok || r.estado.leilao === null) throw new Error("o leilão de teste não começou");
+    const resto = r.estado.leilao.ordem.filter((c) => c !== "ondas" && c !== "onda-cortada");
+    return { ...r.estado, leilao: { ...r.estado.leilao, ordem: ["ondas", "onda-cortada", ...resto] } };
+  })();
+  const noTempo = (e: EstadoFesta, sessao: string, acao: Acao, agora = 2_000) =>
+    aplicar(e, sessao, acao, P, { agora, aleatorio: () => 0 });
+  const depois = (e: EstadoFesta, passos: Passo[], agora = 2_000): EstadoFesta =>
+    passos.reduce((atual, [sessao, acao]) => {
+      const r = noTempo(atual, sessao, acao, agora);
+      if (!r.ok) throw new Error(`${acao.tipo} falhou: ${r.motivo}`);
+      return r.estado;
+    }, e);
+  const recusa = (e: EstadoFesta, sessao: string, acao: Acao, agora = 2_000) => {
+    const r = noTempo(e, sessao, acao, agora);
+    return r.ok ? null : r.motivo;
+  };
+  const ver = (e: EstadoFesta, sessao: string, agora = 2_000) => visaoPublica(e, sessao, new Set(), P, agora).leilao;
+  const lance = (valor: number): Acao => ({ tipo: "leilaoLance", valor });
+  const todosDaoLance: Passo[] = [
+    ["s1", lance(100)],
+    ["s2", lance(300)],
+    ["s3", lance(50)],
+  ];
+
+  test("a festa começa sem leilão", () => {
+    expect(estadoInicial().leilao).toBeNull();
+    expect(ver(tresNoHub, "s1")).toBeNull();
+  });
+
+  test("só quem conduz começa, só com as brincadeiras abertas e com pelo menos duas pessoas prontas", () => {
+    expect(recusa(tresNoHub, "s2", { tipo: "leilaoComecar" })).toBe("so-quem-conduz");
+    expect(recusa(comAnaPronta, "s1", { tipo: "leilaoComecar" })).toBe("leilao-fechado");
+    expect(recusa(comHubAberto, "s1", { tipo: "leilaoComecar" })).toBe("faltam-jogadores");
+  });
+
+  test("uma brincadeira de cada vez", () => {
+    const pergunta = { tipo: "mes" as const, texto: "Quando?", imagem: null, opcoes: null, respostas: ["3"] };
+    const comQuiz = aplicar(tresNoHub, "s1", { tipo: "quizComecar" }, P, { sorteadas: [pergunta] });
+    if (!comQuiz.ok) throw new Error("o quiz de teste não começou");
+    expect(recusa(comQuiz.estado, "s1", { tipo: "leilaoComecar" })).toBe("leilao-fechado");
+    const comResolucoes = seguir([["s1", { tipo: "resolucoesComecar" }]], tresNoHub);
+    expect(recusa(comResolucoes, "s1", { tipo: "leilaoComecar" })).toBe("leilao-fechado");
+    expect(recusa(comecado, "s1", { tipo: "leilaoComecar" })).toBe("leilao-fechado");
+    expect(recusa(comecado, "s1", { tipo: "resolucoesComecar" })).toBe("resolucoes-fechadas");
+    expect(aplicar(comecado, "s1", { tipo: "quizComecar" }, P, { sorteadas: [pergunta] })).toMatchObject({ ok: false, motivo: "quiz-fechado" });
+  });
+
+  test("começado: jogam os que estão prontos, cada um com mil reais, e a primeira carta abre com 30 segundos", () => {
+    expect(ver(comecado, "s2")).toMatchObject({
+      etapa: "lance",
+      rodada: 1,
+      total: 12,
+      jogadores: ["ana", "beto", "caio"],
+      carta: "ondas",
+      restaMs: 29_000,
+      meuSaldo: 1000,
+      deramLance: [],
+    });
+    expect(ver(comecado, "s2", 11_000)?.restaMs).toBe(20_000);
+  });
+
+  test("o lance de cada um fica em segredo; os outros só sabem que ele foi dado", () => {
+    const e = depois(comecado, [["s2", lance(321)]]);
+    expect(ver(e, "s2")).toMatchObject({ meuLance: 321, deramLance: ["beto"] });
+    expect(ver(e, "s1")).toMatchObject({ meuLance: null, deramLance: ["beto"] });
+    expect(JSON.stringify(ver(e, "s1"))).not.toContain("321");
+  });
+
+  test("lance fora das regras é recusado", () => {
+    expect(recusa(comecado, "s2", lance(1001))).toBe("acao-invalida");
+    expect(recusa(comecado, "s2", lance(-5))).toBe("acao-invalida");
+    expect(recusa(comecado, "s9", lance(10))).toBe("sem-lugar");
+    expect(recusa(tresNoHub, "s2", lance(10))).toBe("leilao-fechado");
+    expect(recusa(comecado, "s2", lance(10), 31_000)).toBe("leilao-fechado");
+    expect(recusa(depois(comecado, [...todosDaoLance, ["s1", { tipo: "leilaoRevelar" }]]), "s2", lance(10))).toBe("leilao-fechado");
+  });
+
+  test("quem conduz revela os lances, mas só depois que todos os jogadores presentes deram lance", () => {
+    expect(recusa(comecado, "s2", { tipo: "leilaoRevelar" })).toBe("so-quem-conduz");
+    expect(recusa(comecado, "s1", { tipo: "leilaoRevelar" })).toBe("faltam-lances");
+    const dois = depois(comecado, [["s1", lance(100)], ["s2", lance(300)]]);
+    expect(recusa(dois, "s1", { tipo: "leilaoRevelar" })).toBe("faltam-lances");
+    // Quem foi liberado do lugar deixa de segurar a revelação.
+    expect(recusa(depois(dois, [["s1", { tipo: "liberarLugar", pessoa: "caio" }]]), "s1", { tipo: "leilaoRevelar" })).toBeNull();
+    const revelado = depois(dois, [["s3", lance(50)], ["s1", { tipo: "leilaoRevelar" }]]);
+    expect(ver(revelado, "s3")).toMatchObject({ etapa: "revelar", arremate: { dono: "beto", sorteio: false }, meuSaldo: 1000 });
+    expect(ver(revelado, "s2")).toMatchObject({ meuSaldo: 700, minhasCartas: ["ondas"] });
+    expect(recusa(revelado, "s1", { tipo: "leilaoRevelar" })).toBe("leilao-fechado");
+  });
+
+  test("passados os 30 segundos, o relógio do servidor revela com os lances que houver", () => {
+    const um = depois(comecado, [["s3", lance(40)]]);
+    expect(esgotarTempo(um, 30_999)).toBe(um);
+    const esgotado = esgotarTempo(um, 31_000);
+    expect(ver(esgotado, "s1")).toMatchObject({ etapa: "revelar", arremate: { dono: "caio" } });
+    expect(esgotarTempo(esgotado, 99_000)).toBe(esgotado);
+  });
+
+  test("só quem conduz passa para a próxima carta, que abre com o tempo cheio", () => {
+    const revelado = depois(comecado, [...todosDaoLance, ["s1", { tipo: "leilaoRevelar" }]]);
+    expect(recusa(comecado, "s1", { tipo: "leilaoAvancar" })).toBe("leilao-fechado");
+    expect(recusa(revelado, "s2", { tipo: "leilaoAvancar" })).toBe("so-quem-conduz");
+    const segunda = depois(revelado, [["s1", { tipo: "leilaoAvancar" }]], 50_000);
+    expect(ver(segunda, "s2", 50_000)).toMatchObject({ etapa: "lance", rodada: 2, carta: "onda-cortada", restaMs: 30_000, arremate: null });
+  });
+
+  test("depois da última carta vem o resultado, e quem ganhou fica guardado para o painel", () => {
+    let e = depois(comecado, [...todosDaoLance, ["s1", { tipo: "leilaoRevelar" }]]);
+    for (let i = 1; i < 12; i++) e = esgotarTempo(depois(e, [["s1", { tipo: "leilaoAvancar" }]]), 10 ** 12);
+    expect(e.campeoes).toEqual({});
+    const fim = depois(e, [["s1", { tipo: "leilaoAvancar" }]]);
+    const v = ver(fim, "s3");
+    expect(v).toMatchObject({ etapa: "fim", carta: null });
+    // O Beto gastou 300 e é o mais pobre: está fora, com as 7 ondas e tudo.
+    expect(v?.final?.find((l) => l.pessoa === "beto")).toMatchObject({ saldo: 700, eliminada: true });
+    expect(fim.campeoes).toEqual({ leilao: v?.vencedores });
+    expect(visaoPublica(depois(fim, [["s1", { tipo: "leilaoEncerrar" }]]), "s2", new Set(), P).campeoes).toEqual({ leilao: v?.vencedores });
+  });
+
+  test("encerrar, ou voltar todos para a sala, acaba com o leilão", () => {
+    expect(recusa(comecado, "s2", { tipo: "leilaoEncerrar" })).toBe("so-quem-conduz");
+    expect(depois(comecado, [["s1", { tipo: "leilaoEncerrar" }]]).leilao).toBeNull();
+    expect(depois(comecado, [["s1", { tipo: "fecharHub" }]]).leilao).toBeNull();
+    expect(recusa(tresNoHub, "s1", { tipo: "leilaoEncerrar" })).toBe("leilao-fechado");
+  });
+});
