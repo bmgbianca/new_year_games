@@ -1,4 +1,16 @@
-import type { Acao, AmuletoId, Campeoes, CorId, EstadoPublico, Fase, Motivo, Participante } from "../compartilhado/tipos";
+import { faltaEntender } from "../compartilhado/regras";
+import type {
+  Acao,
+  AmuletoId,
+  Brincadeira,
+  Campeoes,
+  CorId,
+  Entenderam,
+  EstadoPublico,
+  Fase,
+  Motivo,
+  Participante,
+} from "../compartilhado/tipos";
 import { TEMPO_POR_PERGUNTA_MS } from "../compartilhado/quiz";
 import {
   avancar,
@@ -64,12 +76,14 @@ export interface EstadoFesta {
   leilao: EstadoLeilao | null;
   /** Quem ganhou cada brincadeira que chegou ao resultado. Só "recomeçar" apaga. */
   campeoes: Campeoes;
+  /** Quem leu as regras de cada brincadeira e tocou em "Ok, entendi". Começar a brincadeira zera a lista dela. */
+  entenderam: Entenderam;
 }
 
 export type Resultado = { ok: true; estado: EstadoFesta } | { ok: false; motivo: Motivo };
 
 export function estadoInicial(): EstadoFesta {
-  return { fase: "sala", lugares: {}, quiz: null, resolucoes: null, leilao: null, campeoes: {} };
+  return { fase: "sala", lugares: {}, quiz: null, resolucoes: null, leilao: null, campeoes: {}, entenderam: {} };
 }
 
 export function pessoaDaSessao(estado: EstadoFesta, sessao: string): string | null {
@@ -122,6 +136,16 @@ export function aplicar(
   const travado = meu !== null && meu.pronta && estado.fase === "hub";
   const comMeuLugar = (novo: Lugar): Resultado =>
     certo({ ...estado, lugares: { ...estado.lugares, [eu as string]: novo } });
+  /** Falta alguém pronto tocar em "Ok, entendi" nas regras desta brincadeira? */
+  const faltaAlguemEntender = (brincadeira: Brincadeira): boolean => {
+    const gente = participantes.map((p) => ({ id: p.id, conduz: p.conduz, pronta: estado.lugares[p.id]?.pronta ?? false }));
+    return faltaEntender(gente, estado.entenderam[brincadeira]).length > 0;
+  };
+  /** A brincadeira começou: da próxima vez, todos confirmam as regras de novo. */
+  const semEntendidos = (brincadeira: Brincadeira): Entenderam => {
+    const { [brincadeira]: _zerada, ...resto } = estado.entenderam;
+    return resto;
+  };
 
   switch (acao.tipo) {
     case "entrar": {
@@ -183,6 +207,17 @@ export function aplicar(
       return certo({ ...estado, fase: "hub" });
     }
 
+    case "entendi": {
+      if (meu === null) return falha("sem-lugar");
+      if (!meu.pronta) return falha("avatar-incompleto");
+      if (estado.fase !== "hub") return falha("acao-invalida");
+      const lista = estado.entenderam[acao.brincadeira] ?? [];
+      if (lista.includes(eu as string)) return certo(estado);
+      // Na ordem da lista de participantes, para todos os celulares verem igual.
+      const nova = participantes.map((p) => p.id).filter((id) => id === eu || lista.includes(id));
+      return certo({ ...estado, entenderam: { ...estado.entenderam, [acao.brincadeira]: nova } });
+    }
+
     case "quizResponder": {
       if (meu === null) return falha("sem-lugar");
       if (!meu.pronta) return falha("avatar-incompleto");
@@ -207,8 +242,10 @@ export function aplicar(
         // Uma brincadeira de cada vez.
         if (estado.resolucoes !== null || estado.leilao !== null) return falha("quiz-fechado");
         if (estado.quiz !== null && estado.quiz.etapa !== "fim") return falha("quiz-fechado");
+        if (faltaAlguemEntender("retrospectiva")) return falha("faltam-entender");
         const nova = novaPartida(sorteadas);
-        return nova === null ? falha("sem-perguntas") : certo({ ...estado, quiz: comPrazo(nova, agora, tempoMs) });
+        if (nova === null) return falha("sem-perguntas");
+        return certo({ ...estado, entenderam: semEntendidos("retrospectiva"), quiz: comPrazo(nova, agora, tempoMs) });
       }
       if (estado.quiz === null) return falha("quiz-fechado");
       if (acao.tipo === "quizEncerrar") return certo({ ...estado, quiz: null });
@@ -259,7 +296,8 @@ export function aplicar(
         if (estado.fase !== "hub" || estado.quiz !== null || estado.resolucoes !== null || estado.leilao !== null) {
           return falha("resolucoes-fechadas");
         }
-        return certo({ ...estado, resolucoes: novoJogo() });
+        if (faltaAlguemEntender("resolucoes")) return falha("faltam-entender");
+        return certo({ ...estado, entenderam: semEntendidos("resolucoes"), resolucoes: novoJogo() });
       }
       const jogo = estado.resolucoes;
       if (jogo === null) return falha("resolucoes-fechadas");
@@ -302,8 +340,10 @@ export function aplicar(
         if (estado.fase !== "hub" || estado.quiz !== null || estado.resolucoes !== null || estado.leilao !== null) {
           return falha("leilao-fechado");
         }
+        if (faltaAlguemEntender("leilao")) return falha("faltam-entender");
         const novo = novoLeilao(prontos, aleatorio);
-        return novo === null ? falha("faltam-jogadores") : certo({ ...estado, leilao: comPrazoDeLance(novo, agora, tempoDeLanceMs) });
+        if (novo === null) return falha("faltam-jogadores");
+        return certo({ ...estado, entenderam: semEntendidos("leilao"), leilao: comPrazoDeLance(novo, agora, tempoDeLanceMs) });
       }
       const leilao = estado.leilao;
       if (leilao === null) return falha("leilao-fechado");
@@ -370,6 +410,7 @@ export function visaoPublica(
     fase: estado.fase,
     voce,
     campeoes: estado.campeoes,
+    entenderam: estado.entenderam,
     quiz: estado.quiz === null ? null : visaoDoQuiz(estado.quiz, voce, agora),
     resolucoes: estado.resolucoes === null ? null : visaoDasResolucoes(estado.resolucoes, voce, agora),
     leilao: estado.leilao === null ? null : visaoDoLeilao(estado.leilao, voce, agora),

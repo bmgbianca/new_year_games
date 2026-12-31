@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import type { Acao, Motivo, Participante } from "../compartilhado/tipos";
+import { faltaEntender } from "../compartilhado/regras";
+import { BRINCADEIRAS, type Acao, type Motivo, type Participante } from "../compartilhado/tipos";
 import { aplicar, esgotarTempo, estadoInicial, pessoaDaSessao, proximoPrazo, visaoPublica, type EstadoFesta } from "./festa";
 import type { Pergunta } from "./quiz/perguntas";
 
@@ -30,6 +31,8 @@ const comAnaPronta = seguir([
   ["s1", { tipo: "escolherCor", cor: "rosa" }],
   ["s1", { tipo: "confirmar" }],
 ]);
+/** A pessoa desta sessão leu as regras de todas as brincadeiras e tocou em "Ok, entendi". */
+const entendeu = (sessao: string): Passo[] => BRINCADEIRAS.map((brincadeira) => [sessao, { tipo: "entendi", brincadeira }]);
 const comAnaEBeto = seguir([["s2", { tipo: "entrar", pessoa: "beto" }]], comAnaPronta);
 const comHubAberto = seguir([["s1", { tipo: "abrirHub" }]], comAnaPronta);
 
@@ -298,6 +301,7 @@ describe("quiz", () => {
       ["s2", { tipo: "escolherCor", cor: "azul" }],
       ["s2", { tipo: "confirmar" }],
       ["s1", { tipo: "abrirHub" }],
+      ...entendeu("s2"),
     ],
     comAnaEBeto,
   );
@@ -343,7 +347,10 @@ describe("quiz", () => {
     expect(recusa(jogando, "s1", { tipo: "quizComecar" })).toBe("quiz-fechado");
     const noFim = depois(esgotar(depois(esgotar(jogando), [AVANCAR])), [AVANCAR]);
     expect(noFim.quiz?.etapa).toBe("fim");
-    expect(depois(noFim, [["s1", { tipo: "quizComecar" }]]).quiz?.etapa).toBe("pergunta");
+    // Para jogar de novo, quem joga confirma as regras outra vez.
+    expect(recusa(noFim, "s1", { tipo: "quizComecar" })).toBe("faltam-entender");
+    const deNovo: Passo[] = [["s2", { tipo: "entendi", brincadeira: "retrospectiva" }], ["s1", { tipo: "quizComecar" }]];
+    expect(depois(noFim, deNovo).quiz?.etapa).toBe("pergunta");
   });
 
   test("mesmo com todos tendo respondido, a resposta não aparece sozinha: dá tempo de trocar", () => {
@@ -491,6 +498,7 @@ describe("vencedores no painel de brincadeiras", () => {
       ["s2", { tipo: "escolherCor", cor: "azul" }],
       ["s2", { tipo: "confirmar" }],
       ["s1", { tipo: "abrirHub" }],
+      ...entendeu("s2"),
     ],
     comAnaEBeto,
   );
@@ -535,6 +543,7 @@ describe("vencedores no painel de brincadeiras", () => {
     expect(ver(depois(doisNoHub, [...ateOFim, ["s1", { tipo: "quizEncerrar" }]]))).toEqual({});
     const jogada = depois(doisNoHub, [...ateOFim, ["s1", { tipo: "quizAvancar" }], ["s1", { tipo: "quizEncerrar" }]]);
     const outraPelaMetade = depois(jogada, [
+      ["s2", { tipo: "entendi", brincadeira: "retrospectiva" }],
       ["s1", { tipo: "quizComecar" }],
       ["s1", { tipo: "quizEncerrar" }],
     ]);
@@ -559,6 +568,8 @@ describe("resoluções", () => {
       ["s3", { tipo: "escolherCor", cor: "verde" }],
       ["s3", { tipo: "confirmar" }],
       ["s1", { tipo: "abrirHub" }],
+      ...entendeu("s2"),
+      ...entendeu("s3"),
     ],
     comAnaEBeto,
   );
@@ -729,6 +740,8 @@ describe("leilão", () => {
       ["s3", { tipo: "escolherCor", cor: "verde" }],
       ["s3", { tipo: "confirmar" }],
       ["s1", { tipo: "abrirHub" }],
+      ...entendeu("s2"),
+      ...entendeu("s3"),
     ],
     comAnaEBeto,
   );
@@ -896,5 +909,151 @@ describe("leilão", () => {
     expect(depois(comecado, [["s1", { tipo: "leilaoEncerrar" }]]).leilao).toBeNull();
     expect(depois(comecado, [["s1", { tipo: "fecharHub" }]]).leilao).toBeNull();
     expect(recusa(tresNoHub, "s1", { tipo: "leilaoEncerrar" })).toBe("leilao-fechado");
+  });
+});
+
+describe("ler as regras: Ok, entendi", () => {
+  const SORTEADAS: Pergunta[] = [{ tipo: "mes", texto: "Quando foi?", imagem: null, opcoes: null, respostas: ["3"] }];
+  /** Ana (s1, conduz), Beto (s2) e Caio (s3) prontos, com as brincadeiras abertas e ninguém tendo lido regra nenhuma. */
+  const tresNoHub = seguir(
+    [
+      ["s2", { tipo: "escolherAmuleto", amuleto: "uva" }],
+      ["s2", { tipo: "escolherCor", cor: "azul" }],
+      ["s2", { tipo: "confirmar" }],
+      ["s3", { tipo: "entrar", pessoa: "caio" }],
+      ["s3", { tipo: "escolherAmuleto", amuleto: "ondas" }],
+      ["s3", { tipo: "escolherCor", cor: "verde" }],
+      ["s3", { tipo: "confirmar" }],
+      ["s1", { tipo: "abrirHub" }],
+    ],
+    comAnaEBeto,
+  );
+  const comecar = (estado: EstadoFesta, tipo: "quizComecar" | "resolucoesComecar" | "leilaoComecar") =>
+    aplicar(estado, "s1", { tipo }, P, { sorteadas: SORTEADAS, agora: 1_000 });
+  const recusa = (estado: EstadoFesta, tipo: "quizComecar" | "resolucoesComecar" | "leilaoComecar"): Motivo | null => {
+    const r = comecar(estado, tipo);
+    return r.ok ? null : r.motivo;
+  };
+  const ENTENDI_LEILAO: Acao = { tipo: "entendi", brincadeira: "leilao" };
+
+  test("a festa começa sem ninguém ter entendido nada", () => {
+    expect(estadoInicial().entenderam).toEqual({});
+    expect(visaoPublica(tresNoHub, "s2", new Set(), P).entenderam).toEqual({});
+  });
+
+  test("quem conduz não começa brincadeira nenhuma enquanto alguém pronto não tocou em Ok, entendi", () => {
+    for (const tipo of ["quizComecar", "resolucoesComecar", "leilaoComecar"] as const) {
+      expect(recusa(tresNoHub, tipo)).toBe("faltam-entender");
+    }
+    const soOBeto = seguir([["s2", ENTENDI_LEILAO]], tresNoHub);
+    expect(recusa(soOBeto, "leilaoComecar")).toBe("faltam-entender");
+  });
+
+  test("com todos os outros tendo tocado, começa; quem conduz não precisa tocar", () => {
+    const todos = seguir([["s2", ENTENDI_LEILAO], ["s3", ENTENDI_LEILAO]], tresNoHub);
+    expect(todos.entenderam).toEqual({ leilao: ["beto", "caio"] });
+    expect(recusa(todos, "leilaoComecar")).toBeNull();
+  });
+
+  test("cada brincadeira tem a sua lista: entender o leilão não libera o quiz nem as resoluções", () => {
+    const todos = seguir([["s2", ENTENDI_LEILAO], ["s3", ENTENDI_LEILAO]], tresNoHub);
+    expect(recusa(todos, "quizComecar")).toBe("faltam-entender");
+    expect(recusa(todos, "resolucoesComecar")).toBe("faltam-entender");
+  });
+
+  test("todos os celulares ficam sabendo quem já tocou", () => {
+    const soOBeto = seguir([["s2", ENTENDI_LEILAO]], tresNoHub);
+    expect(visaoPublica(soOBeto, "s3", new Set(), P).entenderam).toEqual({ leilao: ["beto"] });
+  });
+
+  test("tocar duas vezes conta uma só", () => {
+    const duas = seguir([["s2", ENTENDI_LEILAO], ["s2", ENTENDI_LEILAO]], tresNoHub);
+    expect(duas.entenderam.leilao).toEqual(["beto"]);
+  });
+
+  test("só entende quem tem lugar, está pronto e com as brincadeiras abertas", () => {
+    expect(motivo(tresNoHub, "s9", ENTENDI_LEILAO)).toBe("sem-lugar");
+    expect(motivo(comHubAberto, "s2", ENTENDI_LEILAO)).toBe("sem-lugar");
+    const betoSemAvatar = seguir([["s1", { tipo: "abrirHub" }]], comAnaEBeto);
+    expect(motivo(betoSemAvatar, "s2", ENTENDI_LEILAO)).toBe("avatar-incompleto");
+    expect(motivo(comAnaPronta, "s1", ENTENDI_LEILAO)).toBe("acao-invalida");
+  });
+
+  test("quem ainda não está pronto não segura o começo", () => {
+    // O Caio entrou, mas ainda escolhe o avatar.
+    const caioEscolhendo = seguir(
+      [
+        ["s2", { tipo: "escolherAmuleto", amuleto: "uva" }],
+        ["s2", { tipo: "escolherCor", cor: "azul" }],
+        ["s2", { tipo: "confirmar" }],
+        ["s3", { tipo: "entrar", pessoa: "caio" }],
+        ["s1", { tipo: "abrirHub" }],
+        ["s2", ENTENDI_LEILAO],
+      ],
+      comAnaEBeto,
+    );
+    expect(recusa(caioEscolhendo, "leilaoComecar")).toBeNull();
+  });
+
+  test("quem fica pronto depois também precisa tocar", () => {
+    const caioChegou = seguir(
+      [
+        ["s2", { tipo: "escolherAmuleto", amuleto: "uva" }],
+        ["s2", { tipo: "escolherCor", cor: "azul" }],
+        ["s2", { tipo: "confirmar" }],
+        ["s1", { tipo: "abrirHub" }],
+        ["s2", ENTENDI_LEILAO],
+        ["s3", { tipo: "entrar", pessoa: "caio" }],
+        ["s3", { tipo: "escolherAmuleto", amuleto: "ondas" }],
+        ["s3", { tipo: "escolherCor", cor: "verde" }],
+        ["s3", { tipo: "confirmar" }],
+      ],
+      comAnaEBeto,
+    );
+    expect(recusa(caioChegou, "leilaoComecar")).toBe("faltam-entender");
+    expect(recusa(seguir([["s3", ENTENDI_LEILAO]], caioChegou), "leilaoComecar")).toBeNull();
+  });
+
+  test("liberar o lugar de quem não tocou deixa a brincadeira começar", () => {
+    const soOBeto = seguir([["s2", ENTENDI_LEILAO]], tresNoHub);
+    expect(recusa(seguir([["s1", { tipo: "liberarLugar", pessoa: "caio" }]], soOBeto), "leilaoComecar")).toBeNull();
+  });
+
+  test("começar a brincadeira zera a lista dela, e só a dela", () => {
+    const todos = seguir([...entendeu("s2"), ...entendeu("s3")], tresNoHub);
+    for (const [tipo, brincadeira] of [
+      ["quizComecar", "retrospectiva"],
+      ["resolucoesComecar", "resolucoes"],
+      ["leilaoComecar", "leilao"],
+    ] as const) {
+      const r = comecar(todos, tipo);
+      if (!r.ok) throw new Error(`${tipo} falhou: ${r.motivo}`);
+      const sobrou = BRINCADEIRAS.filter((b) => (r.estado.entenderam[b] ?? []).length > 0);
+      expect(sobrou).toEqual(BRINCADEIRAS.filter((b) => b !== brincadeira));
+    }
+  });
+
+  test("brincadeira que nem começou (sem perguntas, por exemplo) não zera a lista", () => {
+    const todos = seguir([...entendeu("s2"), ...entendeu("s3")], tresNoHub);
+    const r = aplicar(todos, "s1", { tipo: "quizComecar" }, P, { sorteadas: [] });
+    expect(r).toEqual({ ok: false, motivo: "sem-perguntas" });
+  });
+
+  test("recomeçar a festa apaga quem entendeu", () => {
+    const todos = seguir([...entendeu("s2"), ["s1", { tipo: "recomecar" }]], tresNoHub);
+    expect(todos.entenderam).toEqual({});
+  });
+
+  test("quem falta: os prontos que não conduzem e ainda não tocaram, na ordem da lista", () => {
+    const gente = [
+      { id: "ana", conduz: true, pronta: true },
+      { id: "beto", conduz: false, pronta: true },
+      { id: "caio", conduz: false, pronta: true },
+      { id: "duda", conduz: false, pronta: false },
+    ];
+    expect(faltaEntender(gente, undefined)).toEqual(["beto", "caio"]);
+    expect(faltaEntender(gente, ["caio", "duda"])).toEqual(["beto"]);
+    expect(faltaEntender(gente, ["beto", "caio"])).toEqual([]);
+    expect(faltaEntender([gente[0] as (typeof gente)[number]], [])).toEqual([]);
   });
 });

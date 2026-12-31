@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { comArtigo, comArtigoNoInicio, deFulano, emCartas, emPontos, faltamCartas, pontosDaCarta, quemGanhou, reais, souFulano } from "./textos";
+import { aguardandoComecar, empataram, empateCom, comArtigo, comArtigoNoInicio, deFulano, emCartas, faltaTocar, emPontos, faltamCartas, pontosDaCarta, quemGanhou, reais, souFulano } from "./textos";
 
 test("o botão de confirmação leva o artigo de cada pessoa", () => {
   expect(souFulano({ nome: "Denise", artigo: "a" })).toBe("Sou a Denise!");
@@ -58,4 +58,31 @@ test("quantas cartas ainda faltam sair depois da que está na mesa", () => {
   expect(faltamCartas(10, 12)).toBe("faltam 2");
   expect(faltamCartas(11, 12)).toBe("falta 1");
   expect(faltamCartas(12, 12)).toBe("é a última");
+});
+
+test("quem ainda falta tocar em Ok, entendi", () => {
+  const denise = { nome: "Denise", artigo: "a" as const };
+  const lucas = { nome: "Lucas", artigo: "o" as const };
+  const pedro = { nome: "Pedro", artigo: "o" as const };
+  expect(faltaTocar([denise])).toBe("Falta a Denise tocar em “Ok, entendi”.");
+  expect(faltaTocar([denise, lucas])).toBe("Faltam a Denise e o Lucas tocarem em “Ok, entendi”.");
+  expect(faltaTocar([denise, lucas, pedro])).toBe("Faltam a Denise, o Lucas e o Pedro tocarem em “Ok, entendi”.");
+});
+
+test("a espera de quem já entendeu as regras", () => {
+  expect(aguardandoComecar({ nome: "Bianca", artigo: "a" })).toBe("Aguardando a anfitriã iniciar o jogo…");
+  expect(aguardandoComecar({ nome: "Lucas", artigo: "o" })).toBe("Aguardando o anfitrião iniciar o jogo…");
+  expect(aguardandoComecar(undefined)).toBe("Aguardando o jogo começar…");
+});
+
+test("empate no leilão: até dois nomes; com mais gente, só a conta, para o aviso caber na tela", () => {
+  const lucas = { nome: "Lucas", artigo: "o" as const };
+  const talita = { nome: "Talita", artigo: "a" as const };
+  const pedro = { nome: "Pedro", artigo: "o" as const };
+  expect(empateCom([lucas])).toBe("com o Lucas");
+  expect(empateCom([lucas, talita])).toBe("com o Lucas e a Talita");
+  expect(empateCom([lucas, talita, pedro])).toBe("com mais 3 pessoas");
+  expect(empataram([lucas, talita])).toBe("O Lucas e a Talita empataram");
+  expect(empataram([talita, lucas, pedro])).toBe("A Talita, o Lucas e o Pedro empataram");
+  expect(empataram([talita, lucas, pedro, lucas])).toBe("4 pessoas empataram");
 });

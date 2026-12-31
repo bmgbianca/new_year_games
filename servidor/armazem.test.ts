@@ -18,6 +18,7 @@ const comHubAberto: EstadoFesta = {
   resolucoes: null,
   leilao: null,
   campeoes: {},
+  entenderam: {},
   fase: "hub",
   lugares: {
     ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true },
@@ -84,6 +85,7 @@ test("descarta o que não vale e mantém o resto", () => {
     resolucoes: null,
     leilao: null,
     campeoes: {},
+    entenderam: {},
     fase: "sala",
     lugares: { ana: { sessao: "s1", amuleto: "roma", cor: "rosa", pronta: true } },
   });
@@ -174,4 +176,20 @@ test("o leilão sobrevive a um reinício, e some com a sala fechada ou fora do f
   expect(carregar(arq, P).leilao).toBeNull();
   writeFileSync(arq, JSON.stringify({ ...comHubAberto, campeoes: { leilao: ["ana"] } }));
   expect(carregar(arq, P).campeoes).toEqual({ leilao: ["ana"] });
+});
+
+test("quem tocou em Ok, entendi sobrevive a um reinício", () => {
+  salvar(arq, { ...comHubAberto, entenderam: { leilao: ["beto"], retrospectiva: [] } });
+  expect(carregar(arq, P).entenderam).toEqual({ leilao: ["beto"], retrospectiva: [] });
+});
+
+test("quem entendeu gravado fora do formato é descartado, e arquivo antigo carrega sem ninguém", () => {
+  const { entenderam: _fora, ...antigo } = comHubAberto;
+  writeFileSync(arq, JSON.stringify(antigo));
+  expect(carregar(arq, P).entenderam).toEqual({});
+  const sujo = { leilao: ["caio", "zeca", 7, "beto", "beto"], cinema: ["ana"], resolucoes: "todos" };
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, entenderam: sujo }));
+  expect(carregar(arq, P).entenderam).toEqual({ leilao: ["beto", "caio"] });
+  writeFileSync(arq, JSON.stringify({ ...comHubAberto, entenderam: ["beto"] }));
+  expect(carregar(arq, P).entenderam).toEqual({});
 });

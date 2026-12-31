@@ -3,23 +3,11 @@ import { flushSync } from "react-dom";
 import type { PessoaPublica } from "../../compartilhado/tipos";
 import { Escolha } from "../pecas/Escolha";
 import { Folha } from "../pecas/Folha";
+import { Foto } from "../pecas/Foto";
 import { Marca } from "../pecas/Marca";
 import { comArtigo, comArtigoNoInicio, souFulano } from "../textos";
 import { comTransicao, VIAJANTE } from "../transicao";
 import type { PropsDeTela } from "./tipos";
-
-function Foto({ pessoa, estilo }: { pessoa: PessoaPublica; estilo?: CSSProperties }) {
-  const [falhou, setFalhou] = useState(false);
-  return (
-    <span className="foto" style={estilo}>
-      {pessoa.foto !== null && !falhou ? (
-        <img src={`/fotos/${pessoa.foto}`} alt="" onError={() => setFalhou(true)} />
-      ) : (
-        pessoa.nome.charAt(0)
-      )}
-    </span>
-  );
-}
 
 /** Primeira tela: cada pessoa toca na própria foto e confirma que é ela. */
 export function Quem({ estado, agir, mudarLocal }: PropsDeTela) {

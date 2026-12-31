@@ -260,6 +260,10 @@ test("resoluções: todos veem a mesma carta, votam, e o autor só chega aos cel
   for (const acao of pronto("ana", "roma")) expect(await ana.agir(acao)).toEqual({ ok: true });
   for (const acao of pronto("beto", "uva")) expect(await beto.agir(acao)).toEqual({ ok: true });
   expect(await ana.agir({ tipo: "abrirHub" })).toEqual({ ok: true });
+  // Quem conduz só começa depois de os outros tocarem em "Ok, entendi" nas regras.
+  expect(await ana.agir({ tipo: "resolucoesComecar" })).toEqual({ ok: false, motivo: "faltam-entender" });
+  expect(await beto.agir({ tipo: "entendi", brincadeira: "resolucoes" })).toEqual({ ok: true });
+  expect((await ana.estado((e) => e.entenderam.resolucoes !== undefined)).entenderam).toEqual({ resolucoes: ["beto"] });
   expect(await ana.agir({ tipo: "resolucoesComecar" })).toEqual({ ok: true });
   expect(await ana.agir(escritasDe("ana"))).toEqual({ ok: true });
   expect(await beto.agir(escritasDe("beto"))).toEqual({ ok: true });
@@ -295,7 +299,9 @@ test("resoluções: esgotado o tempo da votação, o autor aparece sozinho para 
   try {
     for (const acao of pronto("ana", "roma")) expect(await ana.agir(acao)).toEqual({ ok: true });
     for (const acao of pronto("beto", "uva")) expect(await beto.agir(acao)).toEqual({ ok: true });
-    for (const acao of [{ tipo: "abrirHub" }, { tipo: "resolucoesComecar" }, escritasDe("ana")] as const) {
+    expect(await ana.agir({ tipo: "abrirHub" })).toEqual({ ok: true });
+    expect(await beto.agir({ tipo: "entendi", brincadeira: "resolucoes" })).toEqual({ ok: true });
+    for (const acao of [{ tipo: "resolucoesComecar" }, escritasDe("ana")] as const) {
       expect(await ana.agir(acao)).toEqual({ ok: true });
     }
     expect(await beto.agir(escritasDe("beto"))).toEqual({ ok: true });
@@ -322,6 +328,7 @@ test("leilão: lances secretos entre os celulares, e passado o tempo o servidor 
     for (const acao of pronto("beto", "uva")) expect(await beto.agir(acao)).toEqual({ ok: true });
     expect(await ana.agir({ tipo: "abrirHub" })).toEqual({ ok: true });
     expect(await beto.agir({ tipo: "leilaoComecar" })).toEqual({ ok: false, motivo: "so-quem-conduz" });
+    expect(await beto.agir({ tipo: "entendi", brincadeira: "leilao" })).toEqual({ ok: true });
     expect(await ana.agir({ tipo: "leilaoComecar" })).toEqual({ ok: true });
     const aberta = await beto.estado((e) => e.leilao?.etapa === "lance");
     expect(aberta.leilao).toMatchObject({ rodada: 1, total: 12, meuSaldo: 1000, jogadores: ["ana", "beto"] });
@@ -349,6 +356,7 @@ test("leilão: no empate o servidor abre o desempate sozinho e, sem ninguém aum
     for (const acao of pronto("ana", "roma")) expect(await ana.agir(acao)).toEqual({ ok: true });
     for (const acao of pronto("beto", "uva")) expect(await beto.agir(acao)).toEqual({ ok: true });
     expect(await ana.agir({ tipo: "abrirHub" })).toEqual({ ok: true });
+    expect(await beto.agir({ tipo: "entendi", brincadeira: "leilao" })).toEqual({ ok: true });
     expect(await ana.agir({ tipo: "leilaoComecar" })).toEqual({ ok: true });
     // Os dois oferecem o mesmo: empata, seja a carta de sorte ou de azar.
     expect(await ana.agir({ tipo: "leilaoLance", valor: 100 })).toEqual({ ok: true });

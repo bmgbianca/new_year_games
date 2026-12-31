@@ -1,8 +1,8 @@
 import { useEffect, type CSSProperties } from "react";
 import { DESEJOS_POR_PESSOA, RESOLUCOES_POR_PESSOA, TEMPO_POR_VOTACAO_MS } from "../../compartilhado/resolucoes";
 import { Marca } from "../pecas/Marca";
-import { comArtigo } from "../textos";
-import { euNaFesta, type PropsDeTela } from "./tipos";
+import { RodapeDasRegras } from "../pecas/RodapeDasRegras";
+import type { PropsDeTela } from "./tipos";
 
 const SEGUNDOS = TEMPO_POR_VOTACAO_MS / 1000;
 
@@ -27,8 +27,6 @@ const ETAPAS = [
 
 /** A primeira tela de "De quem é a resolução?": as regras, antes de qualquer coisa. */
 export function ResolucoesRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "estado" | "agir"> & { aoVoltar(): void }) {
-  const eu = euNaFesta(estado);
-  const quemConduz = estado.pessoas.find((p) => p.conduz);
   useEffect(() => {
     window.scrollTo(0, 0);
     return () => window.scrollTo(0, 0);
@@ -78,25 +76,14 @@ export function ResolucoesRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "
         <li>Deu empate em primeiro lugar? Quem empatou divide os pontos da brincadeira.</li>
       </ul>
 
-      {eu?.conduz ? (
-        <div className="empurra">
-          <button type="button" className="botao" onClick={() => void agir({ tipo: "resolucoesComecar" })}>
-            Começar a brincadeira
-          </button>
-        </div>
-      ) : (
-        <>
-          <p className="nota">
-            Quem começa a brincadeira é {quemConduz ? comArtigo(quemConduz) : "quem conduz"}. A tela de escrever
-            aparece aqui para todo mundo ao mesmo tempo.
-          </p>
-          <div className="empurra">
-            <button type="button" className="botao" onClick={aoVoltar}>
-              Entendi
-            </button>
-          </div>
-        </>
-      )}
+      <RodapeDasRegras
+        estado={estado}
+        agir={agir}
+        brincadeira="resolucoes"
+        comecar={{ tipo: "resolucoesComecar" }}
+        rotulo="Começar a brincadeira"
+        nota="A tela de escrever aparece aqui para todo mundo ao mesmo tempo."
+      />
     </main>
   );
 }

@@ -97,3 +97,12 @@ test("ações do leilão: as sem dados e o lance em reais inteiros", () => {
   expect(lerAcao({ tipo: "leilaoLance", valor: -1 })).toBeNull();
   expect(lerAcao({ tipo: "leilaoLance", valor: 1_000_001 })).toBeNull();
 });
+
+test("ok, entendi: só de uma brincadeira que existe", () => {
+  for (const brincadeira of ["retrospectiva", "resolucoes", "leilao"]) {
+    expect(lerAcao({ tipo: "entendi", brincadeira, sobra: 1 })).toEqual({ tipo: "entendi", brincadeira });
+  }
+  for (const brincadeira of ["cinema", "", 3, null, undefined, ["leilao"]]) {
+    expect(lerAcao({ tipo: "entendi", brincadeira })).toBeNull();
+  }
+});

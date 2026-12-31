@@ -2,8 +2,9 @@ import { useEffect, type CSSProperties } from "react";
 import { CARTAS, MINIMO_DE_JOGADORES, PASSO_DO_LANCE, SALDO_INICIAL, TEMPO_POR_LANCE_MS, cartasParaApresentar } from "../../compartilhado/leilao";
 import { CartaDoLeilao } from "../pecas/CartaDoLeilao";
 import { Marca } from "../pecas/Marca";
-import { comArtigo, reais } from "../textos";
-import { euNaFesta, type PropsDeTela } from "./tipos";
+import { RodapeDasRegras } from "../pecas/RodapeDasRegras";
+import { reais } from "../textos";
+import type { PropsDeTela } from "./tipos";
 
 const SEGUNDOS = TEMPO_POR_LANCE_MS / 1000;
 
@@ -34,9 +35,6 @@ const ETAPAS = [
 
 /** A primeira tela do Leilão da Sorte: as regras e as doze cartas, antes de qualquer lance. */
 export function LeilaoRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "estado" | "agir"> & { aoVoltar(): void }) {
-  const eu = euNaFesta(estado);
-  const quemConduz = estado.pessoas.find((p) => p.conduz);
-  const prontas = estado.pessoas.filter((p) => p.pronta).length;
   useEffect(() => {
     window.scrollTo(0, 0);
     return () => window.scrollTo(0, 0);
@@ -106,30 +104,15 @@ export function LeilaoRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "esta
         <li>Quem não dá lance a tempo fica com lance zero.</li>
       </ul>
 
-      {eu?.conduz ? (
-        <div className="empurra">
-          <button
-            type="button"
-            className="botao"
-            disabled={prontas < MINIMO_DE_JOGADORES}
-            onClick={() => void agir({ tipo: "leilaoComecar" })}
-          >
-            Começar o leilão
-          </button>
-        </div>
-      ) : (
-        <>
-          <p className="nota">
-            Quem começa a brincadeira é {quemConduz ? comArtigo(quemConduz) : "quem conduz"}. A primeira carta aparece
-            aqui para todo mundo ao mesmo tempo.
-          </p>
-          <div className="empurra">
-            <button type="button" className="botao" onClick={aoVoltar}>
-              Entendi
-            </button>
-          </div>
-        </>
-      )}
+      <RodapeDasRegras
+        estado={estado}
+        agir={agir}
+        brincadeira="leilao"
+        comecar={{ tipo: "leilaoComecar" }}
+        rotulo="Começar o leilão"
+        nota="A primeira carta aparece aqui para todo mundo ao mesmo tempo."
+        minimo={MINIMO_DE_JOGADORES}
+      />
     </main>
   );
 }

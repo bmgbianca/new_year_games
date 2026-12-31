@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { ehAmuleto, ehCor } from "../compartilhado/catalogo";
-import { BRINCADEIRAS, type Campeoes, type Participante } from "../compartilhado/tipos";
+import { BRINCADEIRAS, type Campeoes, type Entenderam, type Participante } from "../compartilhado/tipos";
 import { estadoInicial, type EstadoFesta, type Lugar } from "./festa";
 import { lerLeilao } from "./leilao/jogo";
 import { lerPartida } from "./quiz/partida";
@@ -32,6 +32,18 @@ function lerCampeoes(bruto: unknown, participantes: Participante[]): Campeoes {
   return campeoes;
 }
 
+/** Quem tocou em "Ok, entendi", gravado: só brincadeiras que existem e pessoas da lista, na ordem dela. */
+function lerEntenderam(bruto: unknown, participantes: Participante[]): Entenderam {
+  const entenderam: Entenderam = {};
+  if (typeof bruto !== "object" || bruto === null || Array.isArray(bruto)) return entenderam;
+  for (const brincadeira of BRINCADEIRAS) {
+    const lista = (bruto as Record<string, unknown>)[brincadeira];
+    if (!Array.isArray(lista)) continue;
+    entenderam[brincadeira] = participantes.map((p) => p.id).filter((id) => lista.includes(id));
+  }
+  return entenderam;
+}
+
 /**
  * Lê o estado gravado. Nunca lança: arquivo ausente, ilegível ou de uma lista antiga de
  * participantes vira um estado válido, com o que não serve descartado.
@@ -45,9 +57,10 @@ export function carregar(arquivo: string, participantes: Participante[]): Estado
   }
   if (typeof bruto !== "object" || bruto === null) return estadoInicial();
 
-  const { fase, lugares, quiz, resolucoes, leilao, campeoes } = bruto as Record<string, unknown>;
+  const { fase, lugares, quiz, resolucoes, leilao, campeoes, entenderam } = bruto as Record<string, unknown>;
   const estado = estadoInicial();
   estado.campeoes = lerCampeoes(campeoes, participantes);
+  estado.entenderam = lerEntenderam(entenderam, participantes);
   if (fase === "hub") estado.fase = "hub";
   // A partida do quiz só existe com as brincadeiras abertas.
   if (estado.fase === "hub") estado.quiz = lerPartida(quiz);

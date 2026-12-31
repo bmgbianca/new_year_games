@@ -26,6 +26,9 @@ export const BRINCADEIRAS: readonly Brincadeira[] = ["retrospectiva", "resolucoe
 /** Quem ganhou cada brincadeira já jogada até o resultado (ids). Lista vazia: terminou sem vencedor. */
 export type Campeoes = Partial<Record<Brincadeira, string[]>>;
 
+/** Quem já leu as regras de cada brincadeira e tocou em "Ok, entendi" (ids). Começar a brincadeira zera a lista dela. */
+export type Entenderam = Partial<Record<Brincadeira, string[]>>;
+
 export type Acao =
   /** Só entra em lugar livre: para mudar de aparelho, a pessoa sai do primeiro ("desfazer"). */
   | { tipo: "entrar"; pessoa: string }
@@ -38,6 +41,8 @@ export type Acao =
   | { tipo: "recomecar" }
   /** Quem conduz tira uma pessoa do aparelho em que ela entrou (celular perdido ou sem bateria). */
   | { tipo: "liberarLugar"; pessoa: string }
+  /** Quem joga leu as regras da brincadeira e espera quem conduz começar. */
+  | { tipo: "entendi"; brincadeira: Brincadeira }
   /**
    * O quiz (Retrospectiva 2026). Começar, exibir a resposta (só com todos tendo respondido), avançar
    * e encerrar são de quem conduz.
@@ -93,6 +98,8 @@ export type Motivo =
   | "faltam-jogadores"
   /** Ainda falta alguém dar lance: os lances só são revelados antes do tempo com todos tendo dado. */
   | "faltam-lances"
+  /** Ainda falta alguém pronto tocar em "Ok, entendi" nas regras: a brincadeira não começa. */
+  | "faltam-entender"
   /** Só o celular produz este: a ação nem chegou ao servidor. */
   | "sem-conexao";
 
@@ -124,4 +131,6 @@ export interface EstadoPublico {
   leilao: LeilaoPublico | null;
   /** Quem ganhou cada brincadeira já terminada, para o painel de brincadeiras. */
   campeoes: Campeoes;
+  /** Quem já tocou em "Ok, entendi" nas regras de cada brincadeira. */
+  entenderam: Entenderam;
 }

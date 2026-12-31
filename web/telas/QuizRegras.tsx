@@ -1,8 +1,8 @@
 import { useEffect, type CSSProperties } from "react";
 import { LIMITE_COM_EMPATE, OPCOES_POR_LACUNA, PERGUNTAS_DO_QUIZ } from "../../compartilhado/quiz";
 import { Marca } from "../pecas/Marca";
-import { comArtigo } from "../textos";
-import { euNaFesta, type PropsDeTela } from "./tipos";
+import { RodapeDasRegras } from "../pecas/RodapeDasRegras";
+import type { PropsDeTela } from "./tipos";
 
 const POR_EXTENSO: Record<number, string> = { 2: "duas", 3: "três", 4: "quatro" };
 
@@ -19,8 +19,6 @@ const TIPOS = [
 
 /** A primeira tela da Retrospectiva 2026: as regras, antes de qualquer pergunta. */
 export function QuizRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "estado" | "agir"> & { aoVoltar(): void }) {
-  const eu = euNaFesta(estado);
-  const quemConduz = estado.pessoas.find((p) => p.conduz);
   // O hub é uma página comprida: as regras começam do alto, e a volta também.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -76,25 +74,14 @@ export function QuizRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "estado
         </li>
       </ul>
 
-      {eu?.conduz ? (
-        <div className="empurra">
-          <button type="button" className="botao" onClick={() => void agir({ tipo: "quizComecar" })}>
-            Começar a brincadeira
-          </button>
-        </div>
-      ) : (
-        <>
-          <p className="nota">
-            Quem começa a brincadeira é {quemConduz ? comArtigo(quemConduz) : "quem conduz"}. A primeira pergunta
-            aparece aqui para todo mundo ao mesmo tempo.
-          </p>
-          <div className="empurra">
-            <button type="button" className="botao" onClick={aoVoltar}>
-              Entendi
-            </button>
-          </div>
-        </>
-      )}
+      <RodapeDasRegras
+        estado={estado}
+        agir={agir}
+        brincadeira="retrospectiva"
+        comecar={{ tipo: "quizComecar" }}
+        rotulo="Começar a brincadeira"
+        nota="A primeira pergunta aparece aqui para todo mundo ao mesmo tempo."
+      />
     </main>
   );
 }

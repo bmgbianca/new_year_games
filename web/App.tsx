@@ -65,6 +65,7 @@ export function App() {
     if (!resposta.ok && resposta.motivo === "faltam-autores") setAviso("Precisa de pelo menos duas pessoas com as resoluções entregues.");
     if (!resposta.ok && resposta.motivo === "faltam-jogadores") setAviso("O leilão precisa de pelo menos duas pessoas prontas.");
     if (!resposta.ok && resposta.motivo === "faltam-lances") setAviso("Ainda falta alguém dar lance.");
+    if (!resposta.ok && resposta.motivo === "faltam-entender") setAviso("Ainda falta alguém tocar em “Ok, entendi”.");
     if (!resposta.ok && acao.tipo === "leilaoLance" && resposta.motivo === "leilao-fechado") setAviso("O tempo acabou antes de o lance chegar.");
     return resposta;
   }

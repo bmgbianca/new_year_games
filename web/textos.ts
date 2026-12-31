@@ -54,3 +54,26 @@ export function faltamCartas(rodada: number, total: number): string {
   if (faltam <= 0) return "é a última";
   return faltam === 1 ? "falta 1" : `faltam ${faltam}`;
 }
+
+/** Para quem conduz, nas regras: "Falta a Denise tocar em “Ok, entendi”." */
+export function faltaTocar(quem: Nomeada[]): string {
+  const nomes = juntar(quem.map(comArtigo));
+  return quem.length === 1 ? `Falta ${nomes} tocar em “Ok, entendi”.` : `Faltam ${nomes} tocarem em “Ok, entendi”.`;
+}
+
+/** Para quem já entendeu as regras: "Aguardando a anfitriã iniciar o jogo…". */
+export function aguardandoComecar(quemConduz: Nomeada | undefined): string {
+  if (quemConduz === undefined) return "Aguardando o jogo começar…";
+  return `Aguardando ${quemConduz.artigo === "a" ? "a anfitriã" : "o anfitrião"} iniciar o jogo…`;
+}
+
+/** Com quem a pessoa empatou no leilão: até dois nomes; com mais gente, só a conta, para o aviso caber na tela. */
+export function empateCom(rivais: Nomeada[]): string {
+  return rivais.length <= 2 ? `com ${juntar(rivais.map(comArtigo))}` : `com mais ${rivais.length} pessoas`;
+}
+
+/** Para quem ficou de fora do empate: "A Talita e o Lucas empataram"; com mais de três, só a conta. */
+export function empataram(empatados: Nomeada[]): string {
+  if (empatados.length > 3) return `${empatados.length} pessoas empataram`;
+  return `${juntar(empatados.map((p, i) => (i === 0 ? comArtigoNoInicio(p) : comArtigo(p))))} empataram`;
+}

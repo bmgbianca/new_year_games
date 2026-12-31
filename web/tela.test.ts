@@ -18,7 +18,7 @@ function estado(fase: Fase, eu: Partial<PessoaPublica> | null): EstadoPublico {
     ausente: false,
     ...eu,
   };
-  return { fase, voce: eu === null ? null : "ana", pessoas: [ana], quiz: null, resolucoes: null, leilao: null, campeoes: {} };
+  return { fase, voce: eu === null ? null : "ana", pessoas: [ana], quiz: null, resolucoes: null, leilao: null, campeoes: {}, entenderam: {} };
 }
 
 const pronta = { amuleto: "roma", cor: "rosa", pronta: true } as const;

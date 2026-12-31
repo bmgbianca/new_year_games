@@ -2,11 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { PASSO_DO_LANCE, TEMPO_POR_LANCE_MS, cartaDoLeilao, type CartaId, type LeilaoPublico } from "../../compartilhado/leilao";
 import type { EstadoPublico, PessoaPublica } from "../../compartilhado/tipos";
 import { Avatar } from "../pecas/Avatar";
+import { Foto } from "../pecas/Foto";
 import { CartaDoLeilao } from "../pecas/CartaDoLeilao";
 import { Cronometro, useResta } from "../pecas/Cronometro";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
-import { comArtigo, comArtigoNoInicio, emCartas, emPontos, faltamCartas, juntar, reais } from "../textos";
+import { comArtigo, comArtigoNoInicio, emCartas, emPontos, empataram, empateCom, faltamCartas, juntar, reais } from "../textos";
 import { euNaFesta, type PropsDeTela } from "./tipos";
 
 const pessoaDe = (estado: EstadoPublico, id: string): PessoaPublica | undefined =>
@@ -46,7 +47,7 @@ function Mesa({ estado, leilao, eu }: Omit<Pedaco, "agir">) {
         const quantas = leilao.quantasCartas[p.id] ?? 0;
         return (
           <li key={p.id} aria-label={`${comArtigoNoInicio(p)} tem ${emCartas(quantas)}`}>
-            <Avatar amuleto={p.amuleto} cor={p.cor} />
+            <Foto pessoa={p} classe="fotinho" />
             <b aria-hidden="true">{quantas}</b>
           </li>
         );
@@ -100,7 +101,7 @@ function Carteira({ estado, leilao, eu }: Omit<Pedaco, "agir">) {
             if (p === undefined) return null;
             return (
               <li key={id}>
-                <Avatar amuleto={p.amuleto} cor={p.cor} />
+                <Foto pessoa={p} classe="fotinho" />
                 <span>{id === eu.id ? `${p.nome} (você)` : p.nome}</span>
                 <b>{emCartas(leilao.quantasCartas[id] ?? 0)}</b>
               </li>
@@ -170,10 +171,10 @@ function Lance({ estado, leilao, eu, agir }: Pedaco) {
         ? "Carta de azar: o MENOR lance fica com ela. Quem escapa paga o que ofereceu."
         : "O maior lance leva a carta e paga."
       : naDisputa
-        ? `Empate em ${reais(piso)} com ${juntar(rivais.map(comArtigo))}! ${
+        ? `Empate em ${reais(piso)} ${empateCom(rivais)}! ${
             azar ? "Aumente para escapar: o MENOR lance fica com a carta." : "Aumente o lance para levar a carta."
           } Se ninguém aumentar, o sorteio decide.`
-        : `${juntar(rivais.map((p, i) => (i === 0 ? comArtigoNoInicio(p) : comArtigo(p))))} empataram em ${reais(piso)} e estão dando novos lances.`;
+        : `${empataram(rivais)} em ${reais(piso)} e estão dando novos lances.`;
 
   /** No empate, o aviso para quem ficou de fora dele: [cor do bloco, título, detalhe]. */
   const aviso: ["acertou" | "sua", string, string] | null =
@@ -188,7 +189,7 @@ function Lance({ estado, leilao, eu, agir }: Pedaco) {
         : ["sua", "Você não levou", "Seu dinheiro continua com você."];
 
   return (
-    <form className="miolo" onSubmit={(e) => void enviar(e)}>
+    <form className={desempate === null ? "miolo" : "miolo desempate"} onSubmit={(e) => void enviar(e)}>
       <div className="vez">
         <Andamento leilao={leilao} />
         {resta !== null && <Cronometro resta={resta} total={TEMPO_POR_LANCE_MS} alerta={10} />}

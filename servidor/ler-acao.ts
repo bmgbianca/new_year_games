@@ -1,7 +1,7 @@
 import { ehAmuleto, ehCor } from "../compartilhado/catalogo";
 import { TAMANHO_DA_RESPOSTA } from "../compartilhado/quiz";
 import { TAMANHO_DA_PALAVRA, TAMANHO_DA_RESOLUCAO } from "../compartilhado/resolucoes";
-import type { Acao } from "../compartilhado/tipos";
+import { BRINCADEIRAS, type Acao, type Brincadeira } from "../compartilhado/tipos";
 
 /** Uma lista curta de frases, cada uma dentro do tamanho. */
 function frases(bruto: unknown): string[] | null {
@@ -23,6 +23,10 @@ export function lerAcao(dados: unknown): Acao | null {
       if (typeof d.pessoa !== "string" || d.pessoa.length === 0 || d.pessoa.length > 64) return null;
       return { tipo: "entrar", pessoa: d.pessoa };
     }
+    case "entendi":
+      return BRINCADEIRAS.includes(d.brincadeira as Brincadeira)
+        ? { tipo: "entendi", brincadeira: d.brincadeira as Brincadeira }
+        : null;
     case "liberarLugar":
       return typeof d.pessoa === "string" && d.pessoa.length > 0 && d.pessoa.length <= 64
         ? { tipo: "liberarLugar", pessoa: d.pessoa }
