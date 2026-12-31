@@ -1,0 +1,212 @@
+{"quiz": [
+  {
+    "type": "month", 
+    "question": "Em qual mês os Estados Unidos invadiram a Venezuela e sequestraram o presidente Nicolás Maduro?", 
+    "answer": "Janeiro",
+    "image": "quiz/imagens/venezuela.webp"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual filme foi o vencedor do Oscar de 2026?", 
+    "answer": "Uma Batalha Após a Outra",
+    "image": "quiz/imagens/oscar.jpeg"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Quem assumiu a liderança suprema do Irã após o assassinato do aiatolá Ali Khamenei?", 
+    "answer": "Mojtaba Khamenei",
+    "options": ["Mojtaba Khamenei", "Alireza Arafi", "Masoud Pezeshkian"],
+    "image": "/quiz/imagens/khamenei.webp"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês o influenciador digital Mayk leão gravou um vídeo afirmando estar vendo E.Ts invadirem a Terra?", 
+    "answer": "Junho",
+    "image": "/quiz/imagens/mayk.webp"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual a seleção vencedora da Copa do Mundo FIFA 2026 (escreva o nome do país)?", 
+    "answer": "Espanha",
+    "image": "/quiz/imagens/copa.webp"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês aconteceu o show da cantora Shakira no Rio de Janeiro?", 
+    "answer": "Maio",
+    "image": "/quiz/imagens/shakira.webp"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Quais cantores interpretam o sucesso Peão Todo Tatuado, hit do sertanejo em 2026?", 
+    "answer": "Jeninho e Mariana Fagundes",
+    "options":["Jeninho e Lauana Prado", "Jeninho e Mariana Fagundes", "Gustavo Mioto e Mariana Fagundes"],
+    "image": "/quiz/imagens/peaotatuado.jpg"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês morreu a icônica cantora Dolly Parton?", 
+    "answer": "Agosto",
+    "image": "/quiz/imagens/dollyparton.jpg"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual o nome do filme que representou o Brasil no Oscar?", 
+    "answer": "O Agente Secreto",
+    "image": "/quiz/imagens/agentesecreto.webp"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Qual filme teve a maior bilheteria de 2026, tanto no Brasil quanto no mundo?", 
+    "answer": "Homem-Aranha: Um Novo Dia",
+    "options": ["Michael", "Homem-Aranha: Um Novo Dia", "A Odisseia"],
+    "image": "/quiz/imagens/maiorbilheteria.png"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual famoso diretor de cinema dirigiu o filme aclamado pelos críticos Dia D?", 
+    "answer": "Steven Spielberg",
+    "image": "/quiz/imagens/diad.webp"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Em qual data o youtuber e influenciador digital Felca lançou o seu polêmico vídeo 'Fobia Social'?", 
+    "answer": "20 de outubro",
+    "options": ["20 de outubro", "21 de outubro", "22 de outubro"],
+    "image": "/quiz/imagens/felca.jpg"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês entrou em vigor a Medida Provisória que proibiu as bets no Brasil?", 
+    "answer": "Setembro",
+    "image": "/quiz/imagens/bets.jpg"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Quem assumiu o governo da Venezuela após a captura de Nicolás Maduro pelos Estados Unidos?", 
+    "answer": "Delcy Rodrigues",
+    "options":["Maria Corina Machado", "Delcy Rodrigues", "Jorge Arreaza"],
+    "image": "/quiz/imagens/maduro.webp"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Qual o nome do presidente e CEO da Nvidia, envolvido em polêmicas após affair com uma suposta espiã chinesa?", 
+    "answer": "Jensen Huang",
+    "options":["Cheng Hoan", "Jen Huang-so", "Jensen Huang"],
+    "image": "/quiz/imagens/huang.jpeg"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês explodiu a polêmica do affair entre o presidente e CEO da Nvidia e a suposta espiã chinesa?", 
+    "answer": "Outubro",
+    "image": "/quiz/imagens/nvidia.jpeg"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Quem foi o/a deputado/a federal mais votado do Brasil em 2026", 
+    "answer": "Nikolas Ferreira",
+    "options": ["Lucas Pavanato", "Nikolas Ferreira", "Erika Hilton"],
+    "image": "/quiz/imagens/deputados.jpg"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual apresentador da Globo levou um tiro de raspão no pé, disparado por um deputado estadual do PL Marcelo Aguiar?", 
+    "answer": "Fred Bruno",
+    "image": "/quiz/imagens/marceloaguiar.webp"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual famosa atriz global se envolveu recentemente em polêmicas junto a uma corja de socialites supostas influenciadoras digitais?", 
+    "answer": "Marina Ruy Barbosa",
+    "image": "/quiz/imagens/influencers.png"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês a Guarda Revolucionária Iraniana anunciou de forma explícita o fechamento do Estreito de Ormuz?", 
+    "answer": "Março",
+    "image": "/quiz/imagens/ormuz.jpeg"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês morreu o fisiculturista e influenciador fitness Gabriel Ganley?", 
+    "answer": "Maio",
+    "image": "/quiz/imagens/ganley.webp"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Quantos anos tinha o fisiculturista e influenciador fitness Gabriel Ganley quando faleceu?", 
+    "answer": "22",
+    "options": ["22", "24", "25"],
+    "image": "/quiz/imagens/ganley.webp"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês aconteceu a polêmica da contaminação microbiológica de um lote dos detergentes Ypê?", 
+    "answer": "Maio",
+    "image": "/quiz/imagens/ype.webp"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês morreu o ex-jogador de basquete Oscar Schmidt?", 
+    "answer": "Abril",
+    "image": "/quiz/imagens/oscarschmidt.webp"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual o nome da deputada estadual mais votada do estado de São Paulo?", 
+    "answer": "Eduarda Campopiano",
+    "image": "/quiz/imagens/alesp.webp"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Qual destes famosos não foi citado em nenhuma investigação do caso Banco Master?", 
+    "answer": "Tiago Leifert",
+    "options": ["Luciano Huck", "Luiz Bacci", "Tiago Leifert"],
+    "image": "/quiz/imagens/bancomaster.jpg"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual foi a principal atração musical do show do intervalo do Super Bowl?", 
+    "answer": "Bad Bunny",
+    "image": "/quiz/imagens/superbowl.jpg"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual o apelido do goleiro da seleção de Cabo Verde, que chamou atenção durante a Copa do Mundo FIFA?", 
+    "answer": "Vozinha",
+    "image": "/quiz/imagens/goleiro.jpg"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Qual o nome da cantora tailandesa, integrante do girl group sul-coreano Blackpink, que se apresentou no show de abertura da Copa dp Mundo realizado nos Estados Unidos?", 
+    "answer": "Lisa",
+    "options": ["Lisa", "Jennie", "Rosé"],
+    "image": "/quiz/imagens/blackpink.jpg"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Qual o nome do cachorro que foi torturado, espancado e deixado para morrer por um bando de adolescentes babacas em Florianópolis?", 
+    "answer": "Orelha",
+    "options": ["Manchinha", "Focinho", "Orelha"],
+    "image": "/quiz/imagens/cachorro.webp"
+  },
+  {
+    "type": "typed answer", 
+    "question": "Qual o nome do participante do BBB que assediou a participante Jordana e depois pediu para sair antes de ser expulso do programa?", 
+    "answer": "Pedro",
+    "image": "/quiz/imagens/bbb26.webp"
+  },
+  {
+    "type": "month", 
+    "question": "Em qual mês aconteceu o caso da trilheira que largou o companheiro de trilha no meio do caminho porque ele 'estava devagar demais'?", 
+    "answer": "Janeiro",
+    "image": "/quiz/imagens/doraaventureira.jpg"
+  },
+  {
+    "type": "multiple choice", 
+    "question": "Qual o nome da editora envolvida na polêmica do assediador com máscara de Ghostface protagonizando cenas inapropriadas com visitantes do estande?", 
+    "answer": "Fruto Proibido",
+    "options": ["Fruto Proibido", "Fruto do Pecado", "Pecado Original"],
+    "image": "/quiz/imagens/ghostfacebienal.jpg"
+  }
+]}
