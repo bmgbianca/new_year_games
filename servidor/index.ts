@@ -1,7 +1,9 @@
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { lerAmbiente, type Ambiente } from "./ambiente";
+import { networkInterfaces } from "node:os";
 import { criarApp } from "./app";
+import { ipDaRede } from "./ip-da-rede";
 import { conferirParticipantes, PARTICIPANTES } from "./participantes";
 import { carregarPerguntas } from "./quiz/perguntas";
 import { ligarRede } from "./rede";
@@ -26,6 +28,8 @@ const app = criarApp({
   pastaImagensDoQuiz: join("quiz", "imagens"),
   pastaWeb: "dist",
   producao: ambiente.producao,
+  // Lido a cada pedido: o IP muda quando o notebook troca de wifi.
+  ipDaRede: () => ipDaRede(networkInterfaces()),
 });
 const http = createServer(app);
 ligarRede(http, {

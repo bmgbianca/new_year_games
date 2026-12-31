@@ -3,23 +3,51 @@ import { useEffect, useState } from "react";
 import type { Acao, Fase, PessoaPublica, Resposta } from "../../compartilhado/tipos";
 import { Avatar } from "../pecas/Avatar";
 import { Folha } from "../pecas/Folha";
+import { ehEstaMaquina, enderecoDoQr } from "../endereco";
 import { comArtigo, deFulano } from "../textos";
 
 type Vista = "menu" | "qr" | "recomecar" | "liberar";
 
+/** Com a página aberta em localhost, pergunta ao servidor o IP do computador na rede; senão (ou se falhar), null. */
+async function ipDoComputador(): Promise<string | null> {
+  if (!ehEstaMaquina(window.location.hostname)) return null;
+  try {
+    const resposta = await fetch("/api/ip-da-rede");
+    if (!resposta.ok) return null;
+    const { ip } = (await resposta.json()) as { ip?: unknown };
+    return typeof ip === "string" && /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? ip : null;
+  } catch {
+    return null;
+  }
+}
+
 function QrDaFesta({ chave }: { chave: string }) {
-  const [imagem, setImagem] = useState<string | null>(null);
+  const [pronto, setPronto] = useState<{ imagem: string; link: string } | null>(null);
   useEffect(() => {
     let vale = true;
-    const link = `${window.location.origin}/#k=${encodeURIComponent(chave)}`;
-    void QRCode.toDataURL(link, { width: 480, margin: 1, errorCorrectionLevel: "M" }).then((dados) => {
-      if (vale) setImagem(dados);
-    });
+    void (async () => {
+      // Um celular não chega em "localhost": o QR code leva o IP do computador na rede.
+      const link = enderecoDoQr(window.location, await ipDoComputador(), chave);
+      const imagem = await QRCode.toDataURL(link, { width: 480, margin: 1, errorCorrectionLevel: "M" });
+      if (vale) setPronto({ imagem, link });
+    })();
     return () => {
       vale = false;
     };
   }, [chave]);
-  return imagem === null ? <p>Montando o QR code…</p> : <img className="qr" src={imagem} alt="QR code da festa" />;
+  if (pronto === null) return <p>Montando o QR code…</p>;
+  const { host, hostname } = new URL(pronto.link);
+  return (
+    <>
+      <img className="qr" src={pronto.imagem} alt="QR code da festa" />
+      <p className="endereco">{host}</p>
+      {ehEstaMaquina(hostname) && (
+        <p className="so-aqui" role="status">
+          Este QR code aponta para localhost: só abre neste computador. Confira se o wifi está ligado.
+        </p>
+      )}
+    </>
+  );
 }
 
 /**

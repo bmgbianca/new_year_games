@@ -22,6 +22,8 @@ export function criarApp(o: {
   pastaImagensDoQuiz: string;
   pastaWeb: string | null;
   producao?: boolean;
+  /** O IP deste computador na rede de casa, para o QR code de quem abriu a página em localhost. */
+  ipDaRede?: () => string | null;
 }): express.Express {
   const app = express();
   app.disable("x-powered-by");
@@ -58,6 +60,17 @@ export function criarApp(o: {
       })
       .status(204)
       .end();
+  });
+
+  // Só para quem já está na festa: por onde os celulares do mesmo wifi chegam a este computador.
+  app.get("/api/ip-da-rede", (pedido, resposta) => {
+    resposta.setHeader("Vary", "Cookie");
+    resposta.setHeader("Cache-Control", "no-store");
+    if (!iguais(cookie(pedido.headers.cookie, "festa"), passe)) {
+      resposta.status(401).end();
+      return;
+    }
+    resposta.json({ ip: o.ipDaRede?.() ?? null });
   });
 
   /** Uma pasta de imagens que só abre para quem tem o cookie da festa. */

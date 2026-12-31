@@ -37,6 +37,7 @@ export async function subir(
     tempoDoQuizMs?: number;
     tempoDeVotoMs?: number;
     tempoDeLanceMs?: number;
+    ipDaRede?: () => string | null;
   } = {},
 ): Promise<Servidor> {
   const arquivo = opcoes.arquivo ?? join(pastaTemporaria(), "festa.json");
@@ -45,6 +46,7 @@ export async function subir(
     pastaFotos: opcoes.pastaFotos ?? pastaTemporaria(),
     pastaImagensDoQuiz: opcoes.pastaImagensDoQuiz ?? pastaTemporaria(),
     pastaWeb: opcoes.pastaWeb ?? null,
+    ipDaRede: opcoes.ipDaRede ?? (() => "192.168.7.7"),
   });
   const http = createServer(app);
   const rede = ligarRede(http, {

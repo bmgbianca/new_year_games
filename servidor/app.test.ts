@@ -133,3 +133,20 @@ test("imagem do quiz: só com o cookie da festa, e só arquivo da pasta", async 
   // uma foto de rosto não sai pela porta das imagens do quiz
   expect((await pegar("/quiz-imagens/ana.jpg", cookie!)).status).toBe(404);
 });
+
+test("o endereço do notebook na rede só é dito a quem tem o cookie da festa", async () => {
+  expect((await pegar("/api/ip-da-rede")).status).toBe(401);
+  expect((await pegar("/api/ip-da-rede", "festa=chute")).status).toBe(401);
+  const { cookie } = await cookieDaFesta(CHAVE);
+  const r = await pegar("/api/ip-da-rede", cookie!);
+  expect(r.status).toBe(200);
+  expect(r.headers.get("cache-control")).toBe("no-store");
+  expect(await r.json()).toEqual({ ip: "192.168.7.7" });
+});
+
+test("sem rede, o endereço vem vazio", async () => {
+  await s.fechar();
+  s = await subir({ pastaFotos, pastaWeb, pastaImagensDoQuiz: pastaQuiz, ipDaRede: () => null });
+  const { cookie } = await cookieDaFesta(CHAVE);
+  expect(await (await pegar("/api/ip-da-rede", cookie!)).json()).toEqual({ ip: null });
+});
