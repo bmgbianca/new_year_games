@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { TEMPO_POR_LANCE_MS, cartaDoLeilao, type CartaId, type LeilaoPublico } from "../../compartilhado/leilao";
+import { PASSO_DO_LANCE, TEMPO_POR_LANCE_MS, cartaDoLeilao, type CartaId, type LeilaoPublico } from "../../compartilhado/leilao";
 import type { EstadoPublico, PessoaPublica } from "../../compartilhado/tipos";
 import { Avatar } from "../pecas/Avatar";
 import { CartaDoLeilao } from "../pecas/CartaDoLeilao";
 import { Cronometro, useResta } from "../pecas/Cronometro";
 import { Folha } from "../pecas/Folha";
 import { Marca } from "../pecas/Marca";
-import { comArtigo, comArtigoNoInicio, emPontos, juntar, reais } from "../textos";
+import { comArtigo, comArtigoNoInicio, emCartas, emPontos, faltamCartas, juntar, reais } from "../textos";
 import { euNaFesta, type PropsDeTela } from "./tipos";
 
 const pessoaDe = (estado: EstadoPublico, id: string): PessoaPublica | undefined =>
@@ -25,13 +25,38 @@ interface Pedaco {
 function Andamento({ leilao }: { leilao: LeilaoPublico }) {
   return (
     <span className="andamento">
-      Carta {leilao.rodada} de {leilao.total}
+      Carta {leilao.rodada} de {leilao.total} · {faltamCartas(leilao.rodada, leilao.total)}
     </span>
   );
 }
 
+/** Quantas cartas os outros jogadores têm: todo mundo vê a quantidade, nunca quais são. */
+function Mesa({ estado, leilao, eu }: Omit<Pedaco, "agir">) {
+  const outros = leilao.jogadores
+    .filter((id) => id !== eu.id)
+    .map((id) => pessoaDe(estado, id))
+    .filter((p) => p !== undefined);
+  if (outros.length === 0) return null;
+  return (
+    <ul className="mesa" aria-label="Quantas cartas os outros têm">
+      <li className="rotulo" aria-hidden="true">
+        Cartas dos outros
+      </li>
+      {outros.map((p) => {
+        const quantas = leilao.quantasCartas[p.id] ?? 0;
+        return (
+          <li key={p.id} aria-label={`${comArtigoNoInicio(p)} tem ${emCartas(quantas)}`}>
+            <Avatar amuleto={p.amuleto} cor={p.cor} />
+            <b aria-hidden="true">{quantas}</b>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** A carteira de quem olha: o saldo e as cartas, que só aparecem neste celular. */
-function Carteira({ leilao }: { leilao: LeilaoPublico }) {
+function Carteira({ estado, leilao, eu }: Omit<Pedaco, "agir">) {
   const [aberta, setAberta] = useState(false);
   if (leilao.meuSaldo === null) return null;
   const cartas = leilao.minhasCartas;
@@ -68,6 +93,20 @@ function Carteira({ leilao }: { leilao: LeilaoPublico }) {
             </ul>
           </>
         )}
+        <h4>Quantas cartas cada um tem</h4>
+        <ul className="contagens">
+          {leilao.jogadores.map((id) => {
+            const p = pessoaDe(estado, id);
+            if (p === undefined) return null;
+            return (
+              <li key={id}>
+                <Avatar amuleto={p.amuleto} cor={p.cor} />
+                <span>{id === eu.id ? `${p.nome} (você)` : p.nome}</span>
+                <b>{emCartas(leilao.quantasCartas[id] ?? 0)}</b>
+              </li>
+            );
+          })}
+        </ul>
         <div className="acoes">
           <button type="button" className="botao" onClick={() => setAberta(false)}>
             Voltar
@@ -78,32 +117,75 @@ function Carteira({ leilao }: { leilao: LeilaoPublico }) {
   );
 }
 
-/** A carta em leilão: o tempo correndo e o lance secreto de cada um. */
+/** A carta em leilão: o tempo correndo e o lance secreto de cada um. No empate, só os empatados dão lance de novo. */
 function Lance({ estado, leilao, eu, agir }: Pedaco) {
   const resta = useResta(leilao.restaMs);
-  const [rascunho, setRascunho] = useState("");
+  const desempate = leilao.desempate;
+  /** No desempate ninguém oferece menos do que o valor em que empatou. */
+  const piso = desempate?.valor ?? 0;
+  const [rascunho, setRascunho] = useState(desempate === null ? "" : String(piso));
   const [trocando, setTrocando] = useState(false);
   const carta = cartaDoLeilao(leilao.carta as CartaId);
   const azar = carta.pontos < 0;
   const saldo = leilao.meuSaldo;
   const jogo = saldo !== null;
-  const dado = leilao.meuLance !== null && !trocando;
+  /** Dá lance agora: todo jogador ou, no desempate, só quem empatou. */
+  const naDisputa = jogo && (desempate === null || desempate.entre.includes(eu.id));
+  const dado = leilao.deramLance.includes(eu.id) && !trocando;
   const valor = rascunho === "" ? null : Number(rascunho);
-  const acimaDoSaldo = valor !== null && saldo !== null && valor > saldo;
-  /** Os jogadores que estão presentes: é por eles que quem conduz espera. */
-  const presentes = leilao.jogadores.filter((id) => pessoaDe(estado, id)?.pronta);
-  const todosDeram = presentes.length > 0 && presentes.every((id) => leilao.deramLance.includes(id));
+  const erro =
+    valor === null || saldo === null
+      ? null
+      : valor > saldo
+        ? `Você só tem ${reais(saldo)}.`
+        : valor % PASSO_DO_LANCE !== 0
+          ? `Os lances vão de ${PASSO_DO_LANCE} em ${PASSO_DO_LANCE}.`
+          : valor < piso
+            ? `No desempate, o lance não pode ser menor que ${reais(piso)}.`
+            : null;
+  /** De quem se espera um lance agora, entre os presentes: é por eles que quem conduz espera. */
+  const esperados = (desempate?.entre ?? leilao.jogadores).filter((id) => pessoaDe(estado, id)?.pronta);
+  const todosDeram = esperados.length > 0 && esperados.every((id) => leilao.deramLance.includes(id));
   const quemConduz = estado.pessoas.find((p) => p.conduz);
+  /** Os empatados, pelo nome, sem quem olha. */
+  const rivais = (desempate?.entre ?? [])
+    .filter((id) => id !== eu.id)
+    .map((id) => pessoaDe(estado, id))
+    .filter((p) => p !== undefined);
 
   async function enviar(evento?: FormEvent): Promise<void> {
     evento?.preventDefault();
-    if (valor === null || acimaDoSaldo) return;
+    if (valor === null || erro !== null) return;
     const resposta = await agir({ tipo: "leilaoLance", valor });
     if (resposta.ok) setTrocando(false);
   }
 
   /** Soma ao rascunho sem passar do saldo. */
-  const somar = (quanto: number): void => setRascunho(String(Math.min(saldo ?? 0, (valor ?? 0) + quanto)));
+  const somar = (quanto: number): void => setRascunho(String(Math.min(saldo ?? 0, (valor ?? piso) + quanto)));
+
+  /** A explicação da vez: a regra da carta ou, no empate, o que os empatados têm de fazer. */
+  const regra =
+    desempate === null
+      ? azar
+        ? "Carta de azar: o MENOR lance fica com ela. Quem escapa paga o que ofereceu."
+        : "O maior lance leva a carta e paga."
+      : naDisputa
+        ? `Empate em ${reais(piso)} com ${juntar(rivais.map(comArtigo))}! ${
+            azar ? "Aumente para escapar: o MENOR lance fica com a carta." : "Aumente o lance para levar a carta."
+          } Se ninguém aumentar, o sorteio decide.`
+        : `${juntar(rivais.map((p, i) => (i === 0 ? comArtigoNoInicio(p) : comArtigo(p))))} empataram em ${reais(piso)} e estão dando novos lances.`;
+
+  /** No empate, o aviso para quem ficou de fora dele: [cor do bloco, título, detalhe]. */
+  const aviso: ["acertou" | "sua", string, string] | null =
+    desempate === null || naDisputa || !jogo
+      ? null
+      : azar
+        ? [
+            "acertou",
+            "Você escapou!",
+            (leilao.meuLance ?? 0) > 0 ? `Vai pagar ${reais(leilao.meuLance ?? 0)} para se livrar.` : "E nem vai pagar nada.",
+          ]
+        : ["sua", "Você não levou", "Seu dinheiro continua com você."];
 
   return (
     <form className="miolo" onSubmit={(e) => void enviar(e)}>
@@ -112,20 +194,28 @@ function Lance({ estado, leilao, eu, agir }: Pedaco) {
         {resta !== null && <Cronometro resta={resta} total={TEMPO_POR_LANCE_MS} alerta={10} />}
       </div>
       <CartaDoLeilao id={carta.id} tamanho="grande" />
-      <p className={azar ? "regra azar" : "regra"}>
-        {azar
-          ? "Carta de azar: o MENOR lance fica com ela. Quem escapa paga o que ofereceu."
-          : "O maior lance leva a carta e paga."}
-      </p>
+      <p className={desempate !== null ? "regra empate" : azar ? "regra azar" : "regra"}>{regra}</p>
+
+      {aviso !== null && (
+        <div className={`resultado ${aviso[0]}`} role="status">
+          <svg className="selo" viewBox="0 0 24 24" aria-hidden="true">
+            <path d={aviso[0] === "acertou" ? "M5 12.5l4.5 4.5L19 7.5" : "M6 12h12"} />
+          </svg>
+          <span className="dizeres">
+            <b>{aviso[1]}</b>
+            <small>{aviso[2]}</small>
+          </span>
+        </div>
+      )}
 
       {!jogo ? (
         <p className="espera">Você entrou depois que o leilão começou, então só assiste a esta brincadeira.</p>
-      ) : dado ? (
-        <>
-          <div className="cartao" role="status">
+      ) : !naDisputa ? null : dado ? (
+        <div className="cartao meu">
+          <span role="status">
             <small>Seu lance</small>
-            <b>{reais(leilao.meuLance as number)}</b>
-          </div>
+            <b>{reais(leilao.meuLance ?? 0)}</b>
+          </span>
           <button
             type="button"
             className="link"
@@ -136,7 +226,7 @@ function Lance({ estado, leilao, eu, agir }: Pedaco) {
           >
             Trocar lance
           </button>
-        </>
+        </div>
       ) : (
         <>
           <label className="lance">
@@ -156,10 +246,10 @@ function Lance({ estado, leilao, eu, agir }: Pedaco) {
             />
           </label>
           <div className="atalhos">
-            <button type="button" onClick={() => setRascunho("0")}>
-              Zero
+            <button type="button" onClick={() => setRascunho(String(piso))}>
+              {desempate === null ? "Zero" : "Manter"}
             </button>
-            {[10, 50, 100].map((quanto) => (
+            {[5, 50, 100].map((quanto) => (
               <button key={quanto} type="button" onClick={() => somar(quanto)}>
                 +{quanto}
               </button>
@@ -168,9 +258,9 @@ function Lance({ estado, leilao, eu, agir }: Pedaco) {
               Tudo
             </button>
           </div>
-          {acimaDoSaldo && (
+          {erro !== null && (
             <p className="erro" role="alert">
-              Você só tem {reais(saldo)}.
+              {erro}
             </p>
           )}
         </>
@@ -178,13 +268,13 @@ function Lance({ estado, leilao, eu, agir }: Pedaco) {
 
       <div className="empurra">
         {/* Enquanto a pessoa digita, a contagem sai, para o lance caber na tela sem rolar. */}
-        {(dado || !jogo) && (
+        {(dado || !naDisputa) && (
           <p className="contagem" role="status">
-            {leilao.deramLance.length} de {presentes.length} já {leilao.deramLance.length === 1 ? "deu" : "deram"} lance
+            {leilao.deramLance.length} de {esperados.length} já {leilao.deramLance.length === 1 ? "deu" : "deram"} lance
           </p>
         )}
-        {jogo && !dado ? (
-          <button type="submit" className="botao" disabled={valor === null || acimaDoSaldo}>
+        {naDisputa && !dado ? (
+          <button type="submit" className="botao" disabled={valor === null || erro !== null}>
             Dar lance
           </button>
         ) : eu.conduz ? (
@@ -200,9 +290,11 @@ function Lance({ estado, leilao, eu, agir }: Pedaco) {
           <p className="espera" role="status">
             {todosDeram
               ? `Todos deram lance. Esperando ${quemConduz ? comArtigo(quemConduz) : "quem conduz"} revelar…`
-              : jogo
+              : naDisputa
                 ? "Lance guardado. Esperando os outros…"
-                : "Esperando os lances…"}
+                : desempate !== null
+                  ? "Esperando o desempate…"
+                  : "Esperando os lances…"}
           </p>
         )}
       </div>
@@ -250,7 +342,15 @@ function Revelada({ estado, leilao, eu, agir }: Pedaco) {
             ? `${comArtigoNoInicio(dono)} ficou com a carta.`
             : `${comArtigoNoInicio(dono)} levou por ${reais(doDono?.valor ?? 0)}!`}
       </p>
-      {arremate.sorteio && <p className="sorteio">Deu empate no lance, e o sorteio decidiu.</p>}
+      {arremate.sorteio ? (
+        <p className="sorteio">Ninguém aumentou o lance no desempate, e o sorteio decidiu.</p>
+      ) : (
+        arremate.desempates > 0 && (
+          <p className="sorteio">
+            Decidido {arremate.desempates === 1 ? "no desempate" : `depois de ${arremate.desempates} desempates`}.
+          </p>
+        )
+      )}
 
       {comigo !== null && (
         <div className={`resultado ${comigo[0]}`} role="status">
@@ -285,7 +385,10 @@ function Revelada({ estado, leilao, eu, agir }: Pedaco) {
                       : "não pagou nada"}
                 </small>
               </span>
-              <span className="valor">{l.emBranco ? "sem lance" : reais(l.valor)}</span>
+              <span className="valor">
+                {l.emBranco ? "sem lance" : reais(l.valor)}
+                <small>tem {emCartas(leilao.quantasCartas[l.pessoa] ?? 0)}</small>
+              </span>
             </li>
           );
         })}
@@ -387,7 +490,8 @@ export function Leilao({ estado, agir }: PropsDeTela) {
   const [encerrando, setEncerrando] = useState(false);
   const leilao = estado.leilao;
   const eu = euNaFesta(estado);
-  const passo = leilao === null ? "" : `${leilao.rodada}-${leilao.etapa}`;
+  // Cada rodada de desempate é um passo novo: o campo do lance recomeça.
+  const passo = leilao === null ? "" : `${leilao.rodada}-${leilao.etapa}-${leilao.desempate?.numero ?? 0}`;
 
   // Cada carta, cada revelação e o resultado começam do alto da página.
   useEffect(() => {
@@ -408,7 +512,12 @@ export function Leilao({ estado, agir }: PropsDeTela) {
         )}
       </div>
 
-      {leilao.etapa !== "fim" && <Carteira leilao={leilao} />}
+      {leilao.etapa !== "fim" && (
+        <>
+          <Carteira estado={estado} leilao={leilao} eu={eu} />
+          <Mesa estado={estado} leilao={leilao} eu={eu} />
+        </>
+      )}
 
       {leilao.etapa === "lance" && <Lance key={passo} {...pedaco} />}
       {leilao.etapa === "revelar" && <Revelada key={passo} {...pedaco} />}

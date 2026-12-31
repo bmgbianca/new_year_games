@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Acao, Motivo, Participante } from "../compartilhado/tipos";
-import { aplicar, esgotarTempo, estadoInicial, pessoaDaSessao, visaoPublica, type EstadoFesta } from "./festa";
+import { aplicar, esgotarTempo, estadoInicial, pessoaDaSessao, proximoPrazo, visaoPublica, type EstadoFesta } from "./festa";
 import type { Pergunta } from "./quiz/perguntas";
 
 const P: Participante[] = [
@@ -797,15 +797,16 @@ describe("leilão", () => {
   });
 
   test("o lance de cada um fica em segredo; os outros só sabem que ele foi dado", () => {
-    const e = depois(comecado, [["s2", lance(321)]]);
-    expect(ver(e, "s2")).toMatchObject({ meuLance: 321, deramLance: ["beto"] });
+    const e = depois(comecado, [["s2", lance(320)]]);
+    expect(ver(e, "s2")).toMatchObject({ meuLance: 320, deramLance: ["beto"] });
     expect(ver(e, "s1")).toMatchObject({ meuLance: null, deramLance: ["beto"] });
-    expect(JSON.stringify(ver(e, "s1"))).not.toContain("321");
+    expect(JSON.stringify(ver(e, "s1"))).not.toContain("320");
   });
 
   test("lance fora das regras é recusado", () => {
     expect(recusa(comecado, "s2", lance(1001))).toBe("acao-invalida");
     expect(recusa(comecado, "s2", lance(-5))).toBe("acao-invalida");
+    expect(recusa(comecado, "s2", lance(12))).toBe("acao-invalida");
     expect(recusa(comecado, "s9", lance(10))).toBe("sem-lugar");
     expect(recusa(tresNoHub, "s2", lance(10))).toBe("leilao-fechado");
     expect(recusa(comecado, "s2", lance(10), 31_000)).toBe("leilao-fechado");
@@ -833,6 +834,35 @@ describe("leilão", () => {
     expect(esgotarTempo(esgotado, 99_000)).toBe(esgotado);
   });
 
+  test("empate: quem conduz revela, e abre o desempate com mais 30 segundos só para quem empatou", () => {
+    const empate = depois(comecado, [["s1", lance(200)], ["s2", lance(200)], ["s3", lance(50)], ["s1", { tipo: "leilaoRevelar" }]], 5_000);
+    expect(ver(empate, "s3", 5_000)).toMatchObject({
+      etapa: "lance",
+      restaMs: 30_000,
+      desempate: { entre: ["ana", "beto"], valor: 200, numero: 1 },
+      deramLance: [],
+      meuSaldo: 1000,
+    });
+    expect(recusa(empate, "s3", lance(500), 6_000)).toBe("acao-invalida");
+    expect(recusa(empate, "s2", lance(150), 6_000)).toBe("acao-invalida");
+    expect(recusa(empate, "s1", { tipo: "leilaoRevelar" }, 6_000)).toBe("faltam-lances");
+    // Só os empatados precisam dar lance para quem conduz poder revelar.
+    const decidido = depois(empate, [["s1", lance(200)], ["s2", lance(260)], ["s1", { tipo: "leilaoRevelar" }]], 6_000);
+    expect(ver(decidido, "s2")).toMatchObject({ etapa: "revelar", arremate: { dono: "beto", desempates: 1, sorteio: false }, meuSaldo: 740 });
+  });
+
+  test("empate quando o tempo acaba: o relógio abre o desempate e, sem ninguém aumentar, sorteia na vez seguinte", () => {
+    const dois = depois(comecado, [["s1", lance(200)], ["s2", lance(200)]]);
+    const empate = esgotarTempo(dois, 31_000, () => 0);
+    expect(empate.leilao).toMatchObject({ etapa: "lance", prazo: 61_000 });
+    expect(proximoPrazo(empate)).toBe(61_000);
+    expect(esgotarTempo(empate, 60_999, () => 0)).toBe(empate);
+    const fim = esgotarTempo(empate, 61_000, () => 0);
+    expect(ver(fim, "s1")).toMatchObject({ etapa: "revelar", arremate: { dono: "ana", sorteio: true, desempates: 1 }, meuSaldo: 800 });
+    // O tempo do desempate segue o que o servidor foi mandado usar.
+    expect(esgotarTempo(dois, 31_000, () => 0, 500).leilao?.prazo).toBe(31_500);
+  });
+
   test("só quem conduz passa para a próxima carta, que abre com o tempo cheio", () => {
     const revelado = depois(comecado, [...todosDaoLance, ["s1", { tipo: "leilaoRevelar" }]]);
     expect(recusa(comecado, "s1", { tipo: "leilaoAvancar" })).toBe("leilao-fechado");
@@ -843,7 +873,14 @@ describe("leilão", () => {
 
   test("depois da última carta vem o resultado, e quem ganhou fica guardado para o painel", () => {
     let e = depois(comecado, [...todosDaoLance, ["s1", { tipo: "leilaoRevelar" }]]);
-    for (let i = 1; i < 12; i++) e = esgotarTempo(depois(e, [["s1", { tipo: "leilaoAvancar" }]]), 10 ** 12);
+    // Sem lance nenhum, as cartas de azar empatam em zero: o relógio passa pelo desempate até revelar.
+    let relogio = 10 ** 12;
+    for (let i = 1; i < 12; i++) {
+      e = depois(e, [["s1", { tipo: "leilaoAvancar" }]]);
+      // No máximo dois fechamentos por carta: o desempate em zero e o sorteio.
+      for (let vezes = 0; vezes < 2 && e.leilao?.etapa === "lance"; vezes++) e = esgotarTempo(e, (relogio += 10 ** 6));
+      expect(e.leilao?.etapa).toBe("revelar");
+    }
     expect(e.campeoes).toEqual({});
     const fim = depois(e, [["s1", { tipo: "leilaoAvancar" }]]);
     const v = ver(fim, "s3");

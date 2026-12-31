@@ -1,5 +1,5 @@
 import { useEffect, type CSSProperties } from "react";
-import { CARTAS, MINIMO_DE_JOGADORES, SALDO_INICIAL, TEMPO_POR_LANCE_MS } from "../../compartilhado/leilao";
+import { CARTAS, MINIMO_DE_JOGADORES, PASSO_DO_LANCE, SALDO_INICIAL, TEMPO_POR_LANCE_MS, cartasParaApresentar } from "../../compartilhado/leilao";
 import { CartaDoLeilao } from "../pecas/CartaDoLeilao";
 import { Marca } from "../pecas/Marca";
 import { comArtigo, reais } from "../textos";
@@ -17,7 +17,7 @@ const ETAPAS = [
   {
     cor: "var(--rosa)",
     titulo: "Lance secreto",
-    texto: `Você tem ${SEGUNDOS} segundos para oferecer de ${reais(0)} até o que tiver de saldo. Ninguém vê o seu lance.`,
+    texto: `Você tem ${SEGUNDOS} segundos para oferecer de ${reais(0)} até o que tiver de saldo, sempre de ${PASSO_DO_LANCE} em ${PASSO_DO_LANCE}. Ninguém vê o seu lance.`,
   },
   {
     cor: "var(--verde)",
@@ -79,7 +79,7 @@ export function LeilaoRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "esta
 
       <h3>As {CARTAS.length} cartas</h3>
       <ul className="baralho">
-        {CARTAS.map((c) => (
+        {cartasParaApresentar().map((c) => (
           <li key={c.id}>
             <CartaDoLeilao id={c.id} />
           </li>
@@ -96,10 +96,14 @@ export function LeilaoRegras({ estado, agir, aoVoltar }: Pick<PropsDeTela, "esta
           Entre os outros, ganha quem somar <b>mais pontos</b> nas cartas.
         </li>
         <li>
-          Seu saldo e suas cartas só aparecem no seu celular. Preste atenção nas cartas que já saíram: ninguém vai
-          lembrar você.
+          Seu saldo e suas cartas só aparecem no seu celular. Dos outros, você vê apenas quantas cartas cada um tem,
+          nunca quais. Preste atenção nas cartas que já saíram: ninguém vai lembrar você.
         </li>
-        <li>Empate no lance? O sorteio decide quem fica com a carta. Quem não dá lance a tempo fica com lance zero.</li>
+        <li>
+          Empate no lance? Quem não empatou já fica sabendo que não levou a carta, e só os empatados voltam a dar lance,
+          a partir do valor do empate, até desempatar. Se ninguém aumentar, o sorteio decide.
+        </li>
+        <li>Quem não dá lance a tempo fica com lance zero.</li>
       </ul>
 
       {eu?.conduz ? (

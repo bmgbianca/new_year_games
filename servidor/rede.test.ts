@@ -327,13 +327,36 @@ test("leilão: lances secretos entre os celulares, e passado o tempo o servidor 
     expect(aberta.leilao).toMatchObject({ rodada: 1, total: 12, meuSaldo: 1000, jogadores: ["ana", "beto"] });
     expect(aberta.leilao?.restaMs).toBeLessThanOrEqual(200);
 
-    expect(await ana.agir({ tipo: "leilaoLance", valor: 777 })).toEqual({ ok: true });
+    expect(await ana.agir({ tipo: "leilaoLance", valor: 775 })).toEqual({ ok: true });
     const doBeto = await beto.estado((e) => e.leilao?.deramLance.length === 1);
-    expect(JSON.stringify(doBeto)).not.toContain("777");
+    expect(JSON.stringify(doBeto)).not.toContain("775");
 
     const revelada = await beto.estado((e) => e.leilao?.etapa === "revelar");
-    expect(revelada.leilao?.arremate?.lances).toContainEqual(expect.objectContaining({ pessoa: "ana", valor: 777 }));
+    expect(revelada.leilao?.arremate?.lances).toContainEqual(expect.objectContaining({ pessoa: "ana", valor: 775 }));
     expect(revelada.leilao?.arremate?.lances).toContainEqual(expect.objectContaining({ pessoa: "beto", emBranco: true }));
+  } finally {
+    ana.fechar();
+    beto.fechar();
+    await rapido.fechar();
+  }
+});
+
+test("leilão: no empate o servidor abre o desempate sozinho e, sem ninguém aumentar, decide no sorteio", async () => {
+  const rapido = await subir({ tempoDeLanceMs: 200 });
+  const ana = celular(rapido.url, "sessao-da-ana");
+  const beto = celular(rapido.url, "sessao-do-beto");
+  try {
+    for (const acao of pronto("ana", "roma")) expect(await ana.agir(acao)).toEqual({ ok: true });
+    for (const acao of pronto("beto", "uva")) expect(await beto.agir(acao)).toEqual({ ok: true });
+    expect(await ana.agir({ tipo: "abrirHub" })).toEqual({ ok: true });
+    expect(await ana.agir({ tipo: "leilaoComecar" })).toEqual({ ok: true });
+    // Os dois oferecem o mesmo: empata, seja a carta de sorte ou de azar.
+    expect(await ana.agir({ tipo: "leilaoLance", valor: 100 })).toEqual({ ok: true });
+    expect(await beto.agir({ tipo: "leilaoLance", valor: 100 })).toEqual({ ok: true });
+    const empate = await beto.estado((e) => e.leilao?.desempate != null);
+    expect(empate.leilao).toMatchObject({ etapa: "lance", desempate: { entre: ["ana", "beto"], valor: 100, numero: 1 }, deramLance: [] });
+    const revelada = await beto.estado((e) => e.leilao?.etapa === "revelar");
+    expect(revelada.leilao?.arremate).toMatchObject({ sorteio: true, desempates: 1 });
   } finally {
     ana.fechar();
     beto.fechar();

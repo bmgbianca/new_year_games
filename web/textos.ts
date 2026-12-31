@@ -44,3 +44,13 @@ export function emPontos(pontos: number): string {
 
 /** Os pontos impressos numa carta, sempre com sinal: "+50 pontos", "−25 pontos". */
 export const pontosDaCarta = (pontos: number): string => (pontos < 0 ? emPontos(pontos) : `+${emPontos(pontos)}`);
+
+/** Quantas cartas alguém tem: "1 carta", "4 cartas". */
+export const emCartas = (quantas: number): string => `${quantas} ${quantas === 1 ? "carta" : "cartas"}`;
+
+/** Quantas cartas ainda vão sair depois da que está na mesa: "faltam 9", "falta 1", "é a última". */
+export function faltamCartas(rodada: number, total: number): string {
+  const faltam = total - rodada;
+  if (faltam <= 0) return "é a última";
+  return faltam === 1 ? "falta 1" : `faltam ${faltam}`;
+}

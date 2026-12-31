@@ -56,7 +56,10 @@ export function ligarRede(
     despertador = undefined;
     const prazo = proximoPrazo(estado);
     if (prazo === null) return;
-    despertador = setTimeout(() => trocar(esgotarTempo(estado, Date.now())), Math.max(0, prazo - Date.now()));
+    despertador = setTimeout(
+      () => trocar(esgotarTempo(estado, Date.now(), Math.random, o.tempoDeLanceMs)),
+      Math.max(0, prazo - Date.now()),
+    );
   }
 
   /** Passa a valer um novo estado: grava, acerta o despertador e avisa todos os celulares. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CARTAS, type CartaId } from "../../compartilhado/leilao";
+import { CARTAS, cartasParaApresentar, type CartaId } from "../../compartilhado/leilao";
 import {
   avancar,
   comPrazo,
@@ -38,9 +38,19 @@ function comLances(j: EstadoLeilao, lances: Record<string, number>): EstadoLeila
   }, j);
 }
 
-function revelado(j: EstadoLeilao, lances: Record<string, number>, aleatorio = primeiro): EstadoLeilao {
+/** Fecha os lances uma vez: sai a carta revelada ou, se deu empate, a rodada de desempate aberta. */
+function fechado(j: EstadoLeilao, lances: Record<string, number> = {}, aleatorio = primeiro): EstadoLeilao {
   const r = revelar(comLances(j, lances), aleatorio);
   if (r === null) throw new Error("não revelou");
+  return r;
+}
+
+/** Fecha os lances até a carta ficar revelada: nos desempates ninguém aumenta, e o sorteio decide. */
+function revelado(j: EstadoLeilao, lances: Record<string, number>, aleatorio = primeiro): EstadoLeilao {
+  let r = fechado(j, lances, aleatorio);
+  // Sem ninguém aumentar, um desempate basta para chegar ao sorteio.
+  if (r.etapa === "lance") r = fechado(r, {}, aleatorio);
+  if (r.etapa !== "revelar") throw new Error("a carta não ficou revelada");
   return r;
 }
 
@@ -71,6 +81,11 @@ describe("dar lance", () => {
     const um = comLances(j, { ana: 100 });
     expect(um.rodadas[0]?.lances).toEqual({ ana: 100 });
     expect(comLances(um, { ana: 30 }).rodadas[0]?.lances).toEqual({ ana: 30 });
+  });
+
+  test("os lances vão de 5 em 5", () => {
+    for (const valor of [1, 4, 12, 99, 998]) expect(darLance(j, "ana", valor)).toBeNull();
+    for (const valor of [0, 5, 15, 100, 995]) expect(darLance(j, "ana", valor)).not.toBeNull();
   });
 
   test("só valem reais inteiros, de zero até o saldo, e só de quem está jogando", () => {
@@ -105,13 +120,6 @@ describe("carta de sorte: o maior lance leva e paga", () => {
     expect(r.saldos).toEqual({ ana: 1000, beto: 700, caio: 1000 });
   });
 
-  test("empate no maior lance: o sorteio decide, e só quem levou paga", () => {
-    const a = revelado(j, { ana: 200, beto: 200, caio: 10 }, primeiro);
-    expect(a.rodadas[0]).toMatchObject({ dono: "ana", sorteio: true });
-    expect(a.saldos).toEqual({ ana: 800, beto: 1000, caio: 1000 });
-    expect(revelado(j, { ana: 200, beto: 200, caio: 10 }, ultimo).rodadas[0]?.dono).toBe("beto");
-  });
-
   test("se ninguém oferece nada, a carta fica sem dono", () => {
     const r = revelado(j, { ana: 0 });
     expect(r.rodadas[0]).toMatchObject({ dono: null, sorteio: false, pagos: {} });
@@ -122,7 +130,7 @@ describe("carta de sorte: o maior lance leva e paga", () => {
     const segunda = seguinte(revelado(j, { beto: 300 }));
     expect(segunda).toMatchObject({ etapa: "lance", vez: 1 });
     expect(segunda.rodadas[1]?.lances).toEqual({});
-    expect(darLance(segunda, "beto", 701)).toBeNull();
+    expect(darLance(segunda, "beto", 705)).toBeNull();
     expect(darLance(segunda, "beto", 700)).not.toBeNull();
   });
 });
@@ -142,10 +150,119 @@ describe("carta de azar: o menor lance fica com ela, e quem escapa paga", () => 
     expect(r.saldos).toEqual({ ana: 900, beto: 1000, caio: 940 });
   });
 
-  test("empate no menor lance: o sorteio decide, e quem empatou mas escapou paga o lance", () => {
-    const r = revelado(j, { ana: 30, beto: 30, caio: 90 }, ultimo);
+});
+
+describe("empate na carta de sorte: os empatados voltam a dar lance", () => {
+  const j = leilao(["ondas", "roma"]);
+  const empate = fechado(comPrazo(j, 0, 30_000), { ana: 200, beto: 200, caio: 10 });
+
+  test("ninguém leva ainda: abre uma rodada só para quem empatou, sem prazo marcado e sem ninguém pagar", () => {
+    expect(empate.etapa).toBe("lance");
+    expect(empate.prazo).toBeNull();
+    expect(empate.rodadas[0]).toMatchObject({ dono: null, pagos: {}, desempate: { entre: ["ana", "beto"], valor: 200, numero: 1, deram: [] } });
+    expect(empate.saldos).toEqual({ ana: 1000, beto: 1000, caio: 1000 });
+  });
+
+  test("no desempate só entra lance de quem empatou, de 5 em 5, e nunca abaixo do valor do empate", () => {
+    expect(darLance(empate, "caio", 500)).toBeNull();
+    expect(darLance(empate, "ana", 195)).toBeNull();
+    expect(darLance(empate, "ana", 203)).toBeNull();
+    expect(darLance(empate, "ana", 1005)).toBeNull();
+    expect(darLance(empate, "ana", 200)).not.toBeNull();
+    expect(darLance(empate, "ana", 1000)).not.toBeNull();
+  });
+
+  test("todos deram lance? no desempate só conta quem empatou", () => {
+    expect(todosDeramLance(empate, TRES)).toBe(false);
+    const um = comLances(empate, { ana: 250 });
+    expect(todosDeramLance(um, TRES)).toBe(false);
+    expect(todosDeramLance(comLances(um, { beto: 200 }), TRES)).toBe(true);
+    // Só a Ana presente: basta ela.
+    expect(todosDeramLance(um, ["ana", "caio"])).toBe(true);
+  });
+
+  test("quem aumenta mais leva e paga o novo lance, sem sorteio", () => {
+    const r = fechado(empate, { ana: 250, beto: 205 });
+    expect(r.etapa).toBe("revelar");
+    expect(r.rodadas[0]).toMatchObject({ dono: "ana", sorteio: false, pagos: { ana: 250 }, lances: { ana: 250, beto: 205, caio: 10 } });
+    expect(r.saldos).toEqual({ ana: 750, beto: 1000, caio: 1000 });
+  });
+
+  test("quem não dá lance no desempate fica com o lance que já tinha", () => {
+    const r = fechado(empate, { beto: 205 });
+    expect(r.rodadas[0]).toMatchObject({ dono: "beto", sorteio: false, pagos: { beto: 205 }, lances: { ana: 200, beto: 205, caio: 10 } });
+  });
+
+  test("empataram de novo num valor maior: outra rodada, a partir do novo valor", () => {
+    const outra = fechado(empate, { ana: 300, beto: 300 });
+    expect(outra.etapa).toBe("lance");
+    expect(outra.rodadas[0]?.desempate).toEqual({ entre: ["ana", "beto"], valor: 300, numero: 2, deram: [] });
+    expect(darLance(outra, "ana", 295)).toBeNull();
+    expect(fechado(outra, { beto: 305 }).rodadas[0]).toMatchObject({ dono: "beto", pagos: { beto: 305 } });
+  });
+
+  test("de três empatados, só os que continuam empatados no topo seguem para a rodada seguinte", () => {
+    const tres = fechado(j, { ana: 100, beto: 100, caio: 100 });
+    expect(tres.rodadas[0]?.desempate).toMatchObject({ entre: TRES, valor: 100, numero: 1 });
+    const dois = fechado(tres, { ana: 150, caio: 150 });
+    expect(dois.rodadas[0]?.desempate).toMatchObject({ entre: ["ana", "caio"], valor: 150, numero: 2 });
+    expect(darLance(dois, "beto", 500)).toBeNull();
+    // Os três ficam onde estavam: ninguém aumentou, então acabou (no sorteio).
+    expect(fechado(tres, { ana: 100, beto: 100, caio: 100 })).toMatchObject({ etapa: "revelar" });
+  });
+
+  test("se ninguém aumenta no desempate, aí o sorteio decide entre os empatados", () => {
+    const a = fechado(empate, {}, primeiro);
+    expect(a.etapa).toBe("revelar");
+    expect(a.rodadas[0]).toMatchObject({ dono: "ana", sorteio: true, pagos: { ana: 200 } });
+    expect(fechado(empate, { ana: 200, beto: 200 }, ultimo).rodadas[0]).toMatchObject({ dono: "beto", sorteio: true });
+    expect(a.saldos).toEqual({ ana: 800, beto: 1000, caio: 1000 });
+  });
+
+  test("empate em zero não é empate: a carta fica sem dono, sem desempate", () => {
+    expect(fechado(j, { ana: 0, beto: 0 })).toMatchObject({ etapa: "revelar" });
+  });
+});
+
+describe("empate na carta de azar: os empatados no menor lance voltam a dar lance", () => {
+  const j = leilao(["onda-cortada"]);
+  const empate = fechado(j, { ana: 30, beto: 30, caio: 90 });
+
+  test("abre o desempate entre quem ofereceu menos; quem já escapou não dá mais lance", () => {
+    expect(empate.etapa).toBe("lance");
+    expect(empate.rodadas[0]).toMatchObject({ dono: null, pagos: {}, desempate: { entre: ["ana", "beto"], valor: 30, numero: 1 } });
+    expect(darLance(empate, "caio", 95)).toBeNull();
+    expect(darLance(empate, "ana", 25)).toBeNull();
+  });
+
+  test("quem aumenta escapa pagando o novo lance; quem ficou para trás leva a carta sem pagar", () => {
+    const r = fechado(empate, { ana: 60 });
+    expect(r.etapa).toBe("revelar");
+    expect(r.rodadas[0]).toMatchObject({ dono: "beto", sorteio: false, pagos: { ana: 60, caio: 90 } });
+    expect(r.saldos).toEqual({ ana: 940, beto: 1000, caio: 910 });
+  });
+
+  test("os dois aumentam igual: outra rodada entre eles", () => {
+    const outra = fechado(empate, { ana: 50, beto: 50 });
+    expect(outra.rodadas[0]?.desempate).toMatchObject({ entre: ["ana", "beto"], valor: 50, numero: 2 });
+    const r = fechado(outra, { beto: 55 });
+    expect(r.rodadas[0]).toMatchObject({ dono: "ana", pagos: { beto: 55, caio: 90 } });
+  });
+
+  test("se ninguém aumenta, o sorteio decide, e quem empatou mas escapou paga o lance", () => {
+    const r = fechado(empate, {}, ultimo);
     expect(r.rodadas[0]).toMatchObject({ dono: "beto", sorteio: true, pagos: { ana: 30, caio: 90 } });
     expect(r.saldos).toEqual({ ana: 970, beto: 1000, caio: 910 });
+  });
+
+  test("ninguém dá lance nenhum: todos empatam em zero e vão para o desempate", () => {
+    const zero = fechado(j);
+    expect(zero.rodadas[0]?.desempate).toMatchObject({ entre: TRES, valor: 0, numero: 1 });
+    // Só o Caio se mexe: os outros dois continuam empatados em zero e voltam a dar lance.
+    const dois = fechado(zero, { caio: 5 });
+    expect(dois.rodadas[0]?.desempate).toMatchObject({ entre: ["ana", "beto"], valor: 0, numero: 2 });
+    const r = fechado(dois, {}, primeiro);
+    expect(r.rodadas[0]).toMatchObject({ dono: "ana", sorteio: true, pagos: { caio: 5 } });
   });
 });
 
@@ -230,7 +347,7 @@ describe("resultado", () => {
 
 describe("o que cada celular vê", () => {
   const j = comPrazo(leilao(["ondas", "roma"]), 1_000, 30_000);
-  const comDois = comLances(j, { ana: 123, beto: 456 });
+  const comDois = comLances(j, { ana: 125, beto: 455 });
 
   test("com a carta aberta: a carta, o tempo, quem já deu lance e só o próprio lance e saldo", () => {
     const v = visaoDoLeilao(comDois, "ana", 11_000);
@@ -242,22 +359,22 @@ describe("o que cada celular vê", () => {
       carta: "ondas",
       restaMs: 20_000,
       deramLance: ["ana", "beto"],
-      meuLance: 123,
+      meuLance: 125,
       meuSaldo: 1000,
       minhasCartas: [],
       arremate: null,
       final: null,
       vencedores: null,
     });
-    expect(JSON.stringify(v)).not.toContain("456");
+    expect(JSON.stringify(v)).not.toContain("455");
     expect(JSON.stringify(v)).not.toContain("roma");
   });
 
   test("quem só assiste não tem saldo nem lance, e não vê o de ninguém", () => {
     const v = visaoDoLeilao(comDois, "dora", 11_000);
     expect(v).toMatchObject({ meuLance: null, meuSaldo: null, minhasCartas: [] });
-    expect(JSON.stringify(v)).not.toContain("123");
-    expect(JSON.stringify(visaoDoLeilao(comDois, null, 11_000))).not.toContain("456");
+    expect(JSON.stringify(v)).not.toContain("125");
+    expect(JSON.stringify(visaoDoLeilao(comDois, null, 11_000))).not.toContain("455");
   });
 
   test("revelada: os lances de todos, do maior para o menor, quem levou e quanto cada um pagou", () => {
@@ -267,22 +384,68 @@ describe("o que cada celular vê", () => {
     expect(v.arremate).toEqual({
       dono: "beto",
       sorteio: false,
+      desempates: 0,
       lances: [
-        { pessoa: "beto", valor: 456, emBranco: false, pagou: 456 },
-        { pessoa: "ana", valor: 123, emBranco: false, pagou: 0 },
+        { pessoa: "beto", valor: 455, emBranco: false, pagou: 455 },
+        { pessoa: "ana", valor: 125, emBranco: false, pagou: 0 },
         { pessoa: "caio", valor: 0, emBranco: true, pagou: 0 },
       ],
     });
-    expect(visaoDoLeilao(r, "beto", 40_000)).toMatchObject({ meuSaldo: 544, minhasCartas: ["ondas"] });
+    expect(visaoDoLeilao(r, "beto", 40_000)).toMatchObject({ meuSaldo: 545, minhasCartas: ["ondas"] });
   });
 
   test("na carta seguinte, as cartas e o saldo de cada um continuam só com o dono", () => {
     const segunda = seguinte(revelar(comDois, primeiro) as EstadoLeilao);
-    expect(visaoDoLeilao(segunda, "beto", 0)).toMatchObject({ rodada: 2, carta: "roma", minhasCartas: ["ondas"], meuSaldo: 544, arremate: null });
+    expect(visaoDoLeilao(segunda, "beto", 0)).toMatchObject({ rodada: 2, carta: "roma", minhasCartas: ["ondas"], meuSaldo: 545, arremate: null });
     const daAna = visaoDoLeilao(segunda, "ana", 0);
     expect(daAna).toMatchObject({ minhasCartas: [], meuSaldo: 1000, deramLance: [], meuLance: null });
-    expect(JSON.stringify(daAna)).not.toContain("544");
+    expect(JSON.stringify(daAna)).not.toContain("545");
     expect(JSON.stringify(daAna)).not.toContain("ondas");
+  });
+
+  test("todo mundo vê quantas cartas cada jogador tem, mas não quais", () => {
+    expect(visaoDoLeilao(comDois, "ana", 11_000).quantasCartas).toEqual({ ana: 0, beto: 0, caio: 0 });
+    const r = revelar(comDois, primeiro) as EstadoLeilao;
+    // Na revelação a carta que acabou de sair já conta para quem ficou com ela.
+    expect(visaoDoLeilao(r, "ana", 40_000).quantasCartas).toEqual({ ana: 0, beto: 1, caio: 0 });
+    const segunda = seguinte(r);
+    for (const quem of ["ana", "beto", "dora", null]) {
+      expect(visaoDoLeilao(segunda, quem, 0).quantasCartas).toEqual({ ana: 0, beto: 1, caio: 0 });
+    }
+    expect(JSON.stringify(visaoDoLeilao(segunda, "ana", 0))).not.toContain("ondas");
+  });
+
+  test("carta de azar também conta como carta de quem ficou com ela", () => {
+    const azar = revelado(leilao(["nota-falsa"]), { ana: 10, beto: 20, caio: 5 });
+    expect(visaoDoLeilao(azar, "ana", 0).quantasCartas).toEqual({ ana: 0, beto: 0, caio: 1 });
+  });
+
+  test("no desempate: todos sabem quem empatou e em quanto, mas os novos lances continuam secretos", () => {
+    const empate = comPrazo(fechado(leilao(["ondas"]), { ana: 200, beto: 200, caio: 10 }), 50_000, 30_000);
+    expect(visaoDoLeilao(empate, "caio", 60_000)).toMatchObject({
+      etapa: "lance",
+      carta: "ondas",
+      restaMs: 20_000,
+      desempate: { entre: ["ana", "beto"], valor: 200, numero: 1 },
+      deramLance: [],
+      meuLance: 10,
+      arremate: null,
+    });
+    const comUm = comLances(empate, { ana: 345 });
+    expect(visaoDoLeilao(comUm, "ana", 60_000)).toMatchObject({ deramLance: ["ana"], meuLance: 345 });
+    expect(visaoDoLeilao(comUm, "beto", 60_000)).toMatchObject({ deramLance: ["ana"], meuLance: 200 });
+    for (const quem of ["beto", "caio", "dora", null]) expect(JSON.stringify(visaoDoLeilao(comUm, quem, 60_000))).not.toContain("345");
+    // O lance de quem ficou de fora do empate também não aparece para os outros antes da hora.
+    expect(JSON.stringify(visaoDoLeilao(comUm, "ana", 60_000))).not.toContain('"meuLance":10');
+  });
+
+  test("fora do desempate não há desempate na visão, e a revelação diz quantos desempates houve", () => {
+    expect(visaoDoLeilao(comDois, "ana", 11_000).desempate).toBeNull();
+    const direto = revelar(comDois, primeiro) as EstadoLeilao;
+    expect(visaoDoLeilao(direto, "ana", 0)).toMatchObject({ desempate: null, arremate: { desempates: 0 } });
+    const empate = fechado(leilao(["ondas"]), { ana: 200, beto: 200 });
+    const r = fechado(empate, { ana: 250 });
+    expect(visaoDoLeilao(r, "caio", 0)).toMatchObject({ desempate: null, arremate: { dono: "ana", desempates: 1, sorteio: false } });
   });
 
   test("no resultado aparece tudo: dinheiro, pontos e cartas de cada um, e quem ganhou", () => {
@@ -297,9 +460,22 @@ describe("o que cada celular vê", () => {
 
 describe("guardar e retomar", () => {
   test("um leilão gravado volta igual", () => {
-    const j = seguinte(revelado(comPrazo(leilao(["ondas", "onda-cortada"]), 0, 30_000), { ana: 100, beto: 7 }));
-    const comLance = comPrazo(comLances(j, { caio: 3 }), 5_000, 30_000);
+    const j = seguinte(revelado(comPrazo(leilao(["ondas", "onda-cortada"]), 0, 30_000), { ana: 100, beto: 5 }));
+    const comLance = comPrazo(comLances(j, { caio: 5 }), 5_000, 30_000);
     expect(lerLeilao(JSON.parse(JSON.stringify(comLance)))).toEqual(comLance);
+  });
+
+  test("um desempate em andamento também volta igual", () => {
+    const empate = comLances(comPrazo(fechado(leilao(["ondas"]), { ana: 200, beto: 200 }), 0, 30_000), { ana: 250 });
+    expect(empate.rodadas[0]?.desempate).toEqual({ entre: ["ana", "beto"], valor: 200, numero: 1, deram: ["ana"] });
+    expect(lerLeilao(JSON.parse(JSON.stringify(empate)))).toEqual(empate);
+  });
+
+  test("um leilão gravado antes de existir desempate volta sem desempate", () => {
+    const j = leilao(["ondas"]);
+    const antigo = JSON.parse(JSON.stringify(j)) as { rodadas: Record<string, unknown>[] };
+    for (const r of antigo.rodadas) delete r.desempate;
+    expect(lerLeilao(antigo)).toEqual(j);
   });
 
   test("qualquer coisa fora do formato vira nenhum leilão", () => {
@@ -318,5 +494,34 @@ describe("guardar e retomar", () => {
     expect(lerLeilao({ ...cru, rodadas: [{ lances: { zeca: 5 }, dono: null, sorteio: false, pagos: {} }] })).toBeNull();
     expect(lerLeilao({ ...cru, rodadas: [{ lances: {}, dono: "zeca", sorteio: false, pagos: {} }] })).toBeNull();
     expect(lerLeilao({ ...cru, prazo: "já" })).toBeNull();
+    const rodada = { lances: {}, dono: null, sorteio: false, pagos: {} };
+    expect(lerLeilao({ ...cru, rodadas: [{ ...rodada, desempate: { entre: ["zeca"], valor: 5, numero: 1, deram: [] } }] })).toBeNull();
+    expect(lerLeilao({ ...cru, rodadas: [{ ...rodada, desempate: { entre: ["ana", "beto"], valor: -5, numero: 1, deram: [] } }] })).toBeNull();
+    expect(lerLeilao({ ...cru, rodadas: [{ ...rodada, desempate: "sim" }] })).toBeNull();
+  });
+});
+
+describe("apresentar as cartas nas regras", () => {
+  test("da que vale menos para a que vale mais, com as duas de azar no fim", () => {
+    expect(cartasParaApresentar().map((c) => c.id)).toEqual([
+      "lentilhas",
+      "vassoura",
+      "uvas",
+      "branco",
+      "louro",
+      "ervas",
+      "roma",
+      "sapato",
+      "ondas",
+      "espumante",
+      "nota-falsa",
+      "onda-cortada",
+    ]);
+  });
+
+  test("não mexe no catálogo", () => {
+    cartasParaApresentar();
+    expect(CARTAS[0]?.id).toBe("lentilhas");
+    expect(CARTAS[11]?.id).toBe("nota-falsa");
   });
 });

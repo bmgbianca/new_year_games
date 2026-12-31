@@ -312,7 +312,9 @@ export function aplicar(
         const revelado = revelarLances(leilao, aleatorio);
         if (revelado === null) return falha("leilao-fechado");
         // Antes de o tempo acabar, os lances só são revelados com todos os jogadores presentes tendo dado lance.
-        return todosDeramLance(leilao, prontos) ? certo({ ...estado, leilao: revelado }) : falha("faltam-lances");
+        if (!todosDeramLance(leilao, prontos)) return falha("faltam-lances");
+        // Deu empate: a carta continua aberta, com o tempo cheio, só para quem empatou.
+        return certo({ ...estado, leilao: comPrazoDeLance(revelado, agora, tempoDeLanceMs) });
       }
       const seguinte = avancarLeilao(leilao);
       if (seguinte === null) return falha("leilao-fechado");
@@ -328,9 +330,16 @@ export function aplicar(
  * Chamado pelo relógio do servidor: se o tempo da pergunta aberta (ou da votação, ou dos lances)
  * acabou, a resposta (ou quem escreveu, ou os lances) aparece.
  */
-export function esgotarTempo(estado: EstadoFesta, agora: number, aleatorio: () => number = Math.random): EstadoFesta {
+export function esgotarTempo(
+  estado: EstadoFesta,
+  agora: number,
+  aleatorio: () => number = Math.random,
+  tempoDeLanceMs: number = TEMPO_POR_LANCE_MS,
+): EstadoFesta {
   if (estado.leilao !== null && lancesEsgotados(estado.leilao, agora)) {
-    return { ...estado, leilao: revelarLances(estado.leilao, aleatorio) ?? estado.leilao };
+    const fechado = revelarLances(estado.leilao, aleatorio);
+    // Deu empate: a carta continua aberta, com o tempo cheio, só para quem empatou.
+    return fechado === null ? estado : { ...estado, leilao: comPrazoDeLance(fechado, agora, tempoDeLanceMs) };
   }
   if (estado.quiz !== null && tempoEsgotado(estado.quiz, agora)) {
     return { ...estado, quiz: revelar(estado.quiz) ?? estado.quiz };

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { comArtigo, comArtigoNoInicio, deFulano, emPontos, pontosDaCarta, quemGanhou, reais, souFulano } from "./textos";
+import { comArtigo, comArtigoNoInicio, deFulano, emCartas, emPontos, faltamCartas, pontosDaCarta, quemGanhou, reais, souFulano } from "./textos";
 
 test("o botão de confirmação leva o artigo de cada pessoa", () => {
   expect(souFulano({ nome: "Denise", artigo: "a" })).toBe("Sou a Denise!");
@@ -45,4 +45,17 @@ test("pontos de uma carta levam sinal; o total só leva sinal se for negativo", 
   expect(emPontos(1)).toBe("1 ponto");
   expect(emPontos(0)).toBe("0 pontos");
   expect(emPontos(-50)).toBe("−50 pontos");
+});
+
+test("quantas cartas alguém tem", () => {
+  expect(emCartas(0)).toBe("0 cartas");
+  expect(emCartas(1)).toBe("1 carta");
+  expect(emCartas(4)).toBe("4 cartas");
+});
+
+test("quantas cartas ainda faltam sair depois da que está na mesa", () => {
+  expect(faltamCartas(1, 12)).toBe("faltam 11");
+  expect(faltamCartas(10, 12)).toBe("faltam 2");
+  expect(faltamCartas(11, 12)).toBe("falta 1");
+  expect(faltamCartas(12, 12)).toBe("é a última");
 });

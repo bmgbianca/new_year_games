@@ -8,6 +8,8 @@ export const TEMPO_POR_LANCE_MS = 30_000;
 
 /** Com menos gente do que isto não há leilão. */
 export const MINIMO_DE_JOGADORES = 2;
+/** Os lances vão de 5 em 5 reais. */
+export const PASSO_DO_LANCE = 5;
 
 export type CartaId =
   | "lentilhas"
@@ -47,8 +49,25 @@ export const CARTAS: readonly CartaDoLeilao[] = [
 
 export const cartaDoLeilao = (id: CartaId): CartaDoLeilao => CARTAS.find((c) => c.id === id) as CartaDoLeilao;
 
+/** A ordem das regras: da que vale menos para a que vale mais, com as duas de azar no fim. */
+export function cartasParaApresentar(): CartaDoLeilao[] {
+  const boas = CARTAS.filter((c) => c.pontos >= 0).sort((a, b) => a.pontos - b.pontos);
+  const azar = CARTAS.filter((c) => c.pontos < 0).sort((a, b) => b.pontos - a.pontos);
+  return [...boas, ...azar];
+}
+
 /** Dar o lance secreto → ver os lances e quem levou → (próxima carta) → resultado. */
 export type EtapaDoLeilao = "lance" | "revelar" | "fim";
+
+/** Uma rodada de desempate: só quem empatou volta a dar lance, a partir do valor em que empatou. */
+export interface DesempatePublico {
+  /** Quem empatou (ids), na ordem dos jogadores. */
+  entre: string[];
+  /** O lance em que empataram: ninguém pode oferecer menos do que isto agora. */
+  valor: number;
+  /** A partir de 1: a primeira rodada de desempate desta carta, a segunda… */
+  numero: number;
+}
 
 /** O lance de um jogador, já revelado. */
 export interface LanceRevelado {
@@ -66,8 +85,10 @@ export interface Arremate {
   lances: LanceRevelado[];
   /** Quem ficou com a carta (id), ou null se ninguém ofereceu nada por ela. */
   dono: string | null;
-  /** Houve empate, e o sorteio decidiu quem ficou com a carta. */
+  /** Ninguém aumentou o lance no desempate, e o sorteio decidiu quem ficou com a carta. */
   sorteio: boolean;
+  /** Quantas rodadas de desempate esta carta teve. */
+  desempates: number;
 }
 
 /** A linha de um jogador no resultado. */
@@ -95,14 +116,18 @@ export interface LeilaoPublico {
    * (cada celular conta a partir de quando recebeu). Senão, null.
    */
   restaMs: number | null;
-  /** Quem já deu lance nesta carta (ids), sem o valor. */
+  /** Com os lances abertos por causa de um empate: quem empatou e em quanto. Senão, null. */
+  desempate: DesempatePublico | null;
+  /** Quem já deu lance nesta rodada de lances (ids), sem o valor. */
   deramLance: string[];
-  /** O lance deste celular nesta carta, ou null. */
+  /** O último lance deste celular nesta carta, ou null. No desempate, quem ainda não deu o novo lance vê o anterior. */
   meuLance: number | null;
   /** O dinheiro deste celular (só ele vê), ou null para quem só assiste. */
   meuSaldo: number | null;
   /** As cartas que este celular já arrematou (só ele vê). */
   minhasCartas: CartaId[];
+  /** Quantas cartas cada jogador tem (todos veem a quantidade, nunca quais são). */
+  quantasCartas: Record<string, number>;
   /** Só com os lances revelados. */
   arremate: Arremate | null;
   /** Só no resultado: todo mundo, com quem está na disputa primeiro (mais pontos em cima). */
