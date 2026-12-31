@@ -99,6 +99,8 @@ export function App() {
           aoFechar={() => setConduzindo(false)}
           fase={estado.fase}
           chave={chave}
+          pessoas={estado.pessoas}
+          voce={estado.voce}
           agir={agirDaqui}
         />
       )}

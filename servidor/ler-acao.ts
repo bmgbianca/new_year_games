@@ -23,6 +23,10 @@ export function lerAcao(dados: unknown): Acao | null {
       if (typeof d.pessoa !== "string" || d.pessoa.length === 0 || d.pessoa.length > 64) return null;
       return { tipo: "entrar", pessoa: d.pessoa };
     }
+    case "liberarLugar":
+      return typeof d.pessoa === "string" && d.pessoa.length > 0 && d.pessoa.length <= 64
+        ? { tipo: "liberarLugar", pessoa: d.pessoa }
+        : null;
     case "escolherAmuleto":
       return ehAmuleto(d.amuleto) ? { tipo: "escolherAmuleto", amuleto: d.amuleto } : null;
     case "escolherCor":

@@ -35,6 +35,8 @@ export type Acao =
   | { tipo: "abrirHub" }
   | { tipo: "fecharHub" }
   | { tipo: "recomecar" }
+  /** Quem conduz tira uma pessoa do aparelho em que ela entrou (celular perdido ou sem bateria). */
+  | { tipo: "liberarLugar"; pessoa: string }
   /**
    * O quiz (Retrospectiva 2026). Começar, exibir a resposta (só com todos tendo respondido), avançar
    * e encerrar são de quem conduz.

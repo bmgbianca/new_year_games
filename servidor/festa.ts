@@ -144,6 +144,16 @@ export function aplicar(
       return certo({ ...estado, lugares: semLugar(estado.lugares, eu) });
     }
 
+    case "liberarLugar": {
+      if (meu === null) return falha("sem-lugar");
+      if (!participantes.some((p) => p.id === eu && p.conduz)) return falha("so-quem-conduz");
+      if (!participantes.some((p) => p.id === acao.pessoa)) return falha("pessoa-desconhecida");
+      // O próprio lugar se deixa saindo ("desfazer"), não por aqui.
+      if (acao.pessoa === eu) return falha("acao-invalida");
+      // O lugar fica livre como se a pessoa tivesse saído; o que ela já fez nas brincadeiras continua valendo.
+      return certo({ ...estado, lugares: semLugar(estado.lugares, acao.pessoa) });
+    }
+
     case "abrirHub":
     case "fecharHub":
     case "recomecar": {

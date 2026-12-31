@@ -218,6 +218,45 @@ describe("conduzir", () => {
   });
 });
 
+describe("liberar o lugar de um jogador", () => {
+  /** Ana (s1, conduz) pronta, Beto (s2) no lugar dele, brincadeiras abertas. */
+  const aberto = seguir([["s1", { tipo: "abrirHub" }]], comAnaEBeto);
+  const liberarBeto: Acao = { tipo: "liberarLugar", pessoa: "beto" };
+
+  test("só quem conduz libera", () => {
+    expect(motivo(aberto, "s2", { tipo: "liberarLugar", pessoa: "ana" })).toBe("so-quem-conduz");
+    expect(motivo(aberto, "s9", liberarBeto)).toBe("sem-lugar");
+  });
+
+  test("o aparelho antigo perde o lugar, e a pessoa pode ser escolhida em outro", () => {
+    const livre = seguir([["s1", liberarBeto]], aberto);
+    expect(livre.lugares.beto).toBeUndefined();
+    expect(pessoaDaSessao(livre, "s2")).toBeNull();
+    expect(visaoPublica(livre, "s3", new Set(), P).pessoas.find((p) => p.id === "beto")?.entrou).toBe(false);
+    expect(pessoaDaSessao(seguir([["s3", { tipo: "entrar", pessoa: "beto" }]], livre), "s3")).toBe("beto");
+  });
+
+  test("o amuleto da pessoa liberada volta a ficar livre", () => {
+    const comUva = seguir(
+      [
+        ["s2", { tipo: "escolherAmuleto", amuleto: "uva" }],
+        ["s3", { tipo: "entrar", pessoa: "caio" }],
+      ],
+      aberto,
+    );
+    expect(motivo(comUva, "s3", { tipo: "escolherAmuleto", amuleto: "uva" })).toBe("amuleto-ocupado");
+    expect(motivo(seguir([["s1", liberarBeto]], comUva), "s3", { tipo: "escolherAmuleto", amuleto: "uva" })).toBeNull();
+  });
+
+  test("lugar que já está livre continua livre; pessoa de fora da festa não existe", () => {
+    expect(seguir([["s1", { tipo: "liberarLugar", pessoa: "caio" }]], aberto)).toEqual(aberto);
+    expect(motivo(aberto, "s1", { tipo: "liberarLugar", pessoa: "zeca" })).toBe("pessoa-desconhecida");
+  });
+
+  test("quem conduz não libera o próprio lugar por aqui (para isso existe sair)", () =>
+    expect(motivo(aberto, "s1", { tipo: "liberarLugar", pessoa: "ana" })).toBe("acao-invalida"));
+});
+
 describe("visão pública", () => {
   test("lista todos na ordem da configuração, com voce e ausente certos, sem vazar a sessão", () => {
     const v = visaoPublica(comAnaPronta, "s1", new Set(), P);
@@ -344,6 +383,17 @@ describe("quiz", () => {
     expect(recusa(revelada, "s1", { tipo: "quizRevelar" })).toBe("quiz-fechado");
     const segunda = depois(revelada, [["s1", { tipo: "quizAvancar" }]]);
     expect(visaoPublica(segunda, "s2", new Set(), P).quiz).toMatchObject({ rodada: 2, etapa: "pergunta" });
+  });
+
+  test("liberar o lugar de quem sumiu: os acertos dela continuam, e ela deixa de segurar a resposta", () => {
+    const comBetoCerto = depois(jogando, [["s2", { tipo: "quizResponder", resposta: "3" }]]);
+    const semBeto = depois(comBetoCerto, [["s1", { tipo: "liberarLugar", pessoa: "beto" }]]);
+    expect(visaoPublica(esgotar(semBeto), "s1", new Set(), P).quiz?.placar).toContainEqual({ pessoa: "beto", pontos: 1 });
+
+    const soAna = depois(jogando, [["s1", { tipo: "quizResponder", resposta: "4" }]]);
+    expect(recusa(soAna, "s1", { tipo: "quizRevelar" })).toBe("faltam-respostas");
+    const liberado = depois(soAna, [["s1", { tipo: "liberarLugar", pessoa: "beto" }]]);
+    expect(recusa(liberado, "s1", { tipo: "quizRevelar" })).toBeNull();
   });
 
   test("quem conduz encerra a partida; voltar todos para a sala também encerra", () => {

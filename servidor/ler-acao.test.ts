@@ -77,3 +77,10 @@ test("entrar: só a pessoa conta; um pedido para assumir o lugar de outro aparel
   expect(lerAcao({ tipo: "entrar", pessoa: "ana", assumir: true })).toEqual({ tipo: "entrar", pessoa: "ana" });
   expect(lerAcao({ tipo: "entrar", pessoa: "ana", assumir: "sim" })).toEqual({ tipo: "entrar", pessoa: "ana" });
 });
+
+test("liberar o lugar: de quem é", () => {
+  expect(lerAcao({ tipo: "liberarLugar", pessoa: "beto", sobra: 1 })).toEqual({ tipo: "liberarLugar", pessoa: "beto" });
+  expect(lerAcao({ tipo: "liberarLugar" })).toBeNull();
+  expect(lerAcao({ tipo: "liberarLugar", pessoa: 7 })).toBeNull();
+  expect(lerAcao({ tipo: "liberarLugar", pessoa: "a".repeat(65) })).toBeNull();
+});
